@@ -25,14 +25,14 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
-    @if(request()->routeIs('home'))
+    @if(request()->routeIs('home', 'gifts.index'))
         <link rel="stylesheet" href="{{ asset('css/home-welcome.css') }}?v={{ filemtime(public_path('css/home-welcome.css')) }}">
     @endif
     @stack('head')
     @include('partials.pwa', ['pwaAdmin' => false])
 </head>
 <body class="flex min-h-screen flex-col overflow-x-hidden bg-slate-50 font-sans text-slate-800 antialiased {{ auth()->check() ? 'has-phone-bottom-nav' : '' }}">
-    @if(request()->routeIs('home'))
+    @if(request()->routeIs('home', 'gifts.index'))
         <x-home-welcome />
     @endif
     <header class="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm">
@@ -41,7 +41,7 @@
                 <img src="{{ $logoUrl }}" alt="ZYDEMLAK" class="h-14 w-auto max-w-36 object-contain transition duration-300 group-hover:scale-105 sm:h-16 sm:max-w-44">
             </a>
 
-            <nav class="hidden items-center gap-1 text-sm font-bold xl:flex xl:gap-2" aria-label="Ana menü">
+            <nav class="hidden items-center gap-1 text-sm font-bold min-[1440px]:flex xl:gap-2" aria-label="Ana menü">
                 <a href="{{ route('home') }}" class="whitespace-nowrap rounded-lg px-3 py-2 transition {{ request()->routeIs('home') ? 'bg-slate-100 font-bold text-blue-950' : 'text-slate-600 hover:bg-slate-50 hover:text-orange-500' }}">Anasayfa</a>
                 <a href="{{ route('listings.index') }}" class="whitespace-nowrap rounded-lg px-3 py-2 font-bold text-slate-600 transition hover:bg-slate-50 hover:text-orange-500">Tüm İlanlar</a>
                 <a href="{{ route('blogs.index') }}" class="whitespace-nowrap rounded-lg px-3 py-2 transition {{ request()->routeIs('blogs.*') ? 'bg-slate-100 font-bold text-blue-950' : 'text-slate-600 hover:bg-slate-50 hover:text-orange-500' }}">Emlak Haberleri</a>
@@ -49,6 +49,9 @@
                     <x-project-nav-icon class="h-5 w-5 shrink-0 text-orange-300" />
                     <span>Projeler</span>
                     <span class="rounded bg-orange-400 px-1.5 py-0.5 text-[10px] font-black uppercase leading-none text-blue-950">Yeni</span>
+                </a>
+                <a href="{{ route('gifts.index') }}" @if(request()->routeIs('gifts.index')) aria-current="page" @endif class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-orange-500 px-3 py-2 font-bold text-white shadow transition hover:bg-orange-600">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8a3 3 0 1 1 3-3l1 3Zm0 0h4a3 3 0 1 0-3-3l-1 3Z" /></svg> Hediye Mağazası
                 </a>
             </nav>
 
@@ -71,8 +74,8 @@
                 <a href="{{ url('/portal/listings/create') }}" class="flex items-center gap-2 whitespace-nowrap rounded-lg bg-orange-500 px-3 py-2 text-sm font-bold text-white shadow transition hover:bg-orange-600 sm:px-4">
                     <i class="fa-solid fa-circle-plus"></i><span class="hidden sm:inline">Ücretsiz İlan Ver</span>
                 </a>
-                <button type="button" data-mobile-menu-button class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 xl:hidden" aria-label="Menüyü aç" aria-expanded="false">
-                    <i class="fa-solid fa-bars"></i>
+                <button type="button" data-mobile-menu-button class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 min-[1440px]:hidden" aria-label="Menüyü aç" aria-expanded="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
                 </button>
             </div>
         </div>
@@ -87,7 +90,7 @@
             </div>
         </div>
 
-        <nav data-mobile-menu class="hidden border-t border-slate-100 bg-white px-4 py-3 xl:hidden" aria-label="Mobil menü">
+        <nav data-mobile-menu class="hidden border-t border-slate-100 bg-white px-4 py-3 min-[1440px]:hidden" aria-label="Mobil menü">
             <div class="mx-auto grid max-w-7xl gap-1 text-sm font-bold">
                 <a href="{{ route('home') }}" class="rounded-lg px-3 py-2 hover:bg-orange-50 hover:text-orange-600">Anasayfa</a>
                 <a href="{{ route('listings.index') }}" class="rounded-lg px-3 py-2 font-bold hover:bg-orange-50 hover:text-orange-600">Tüm İlanlar</a>
@@ -96,6 +99,7 @@
                     <span class="flex items-center gap-2"><x-project-nav-icon class="h-6 w-6 text-orange-300" /> Projeler</span>
                     <span class="rounded bg-orange-400 px-1.5 py-0.5 text-[10px] font-black uppercase leading-none text-blue-950">Yeni</span>
                 </a>
+                <a href="{{ route('gifts.index') }}" @if(request()->routeIs('gifts.index')) aria-current="page" @endif class="flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-3 font-bold text-white hover:bg-orange-600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8a3 3 0 1 1 3-3l1 3Zm0 0h4a3 3 0 1 0-3-3l-1 3Z" /></svg> Hediye Mağazası</a>
                 @if($headerDocuments->isNotEmpty())
                     <button type="button" data-documents-open aria-haspopup="dialog" aria-controls="documents-panel" aria-expanded="false" class="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-left font-bold text-orange-700">Dokümanlar <span aria-hidden="true">⌄</span></button>
                 @endif
