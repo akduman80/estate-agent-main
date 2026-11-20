@@ -1,0 +1,510 @@
+{
+    "created_at":  "2026-11-20",
+    "notes":  "All referenced files are local. Product photos remain the existing store photos. This manifest also records the prompt set and generation method.",
+    "assets":  [
+                   {
+                       "file":  "celebrate.webp",
+                       "source":  "Original Imagegen artwork; archived at output/gift-compact-art-source/celebrate.png",
+                       "method":  "Built-in image_gen",
+                       "prompt":  "Premium commercial editorial 3D paper sculpture / studio still life for a Turkish personalized gift store compact banner. No text, letters, logos, watermark, people, mugs, clothing, magnets or coffee sets. Square composition, clear centered shapes, safe padding, navy/orange palette, refined material details and soft cinematic studio light. Thematic supporting art, separate from the real store product photos. Midnight navy gift box with orange satin bow, three tiny gold paper stars and restrained confetti on softly lit navy.",
+                       "third_party_photo":  false,
+                       "rights":  "Original generated project artwork for Ziyade Emlak commercial use; no third-party stock photo license is claimed."
+                   },
+                   {
+                       "file":  "love.webp",
+                       "source":  "Original Imagegen artwork; archived at output/gift-compact-art-source/love.png",
+                       "method":  "Built-in image_gen",
+                       "prompt":  "Premium commercial editorial 3D paper sculpture / studio still life for a Turkish personalized gift store compact banner. No text, letters, logos, watermark, people, mugs, clothing, magnets or coffee sets. Square composition, clear centered shapes, safe padding, navy/orange palette, refined material details and soft cinematic studio light. Thematic supporting art, separate from the real store product photos. Nested red and blush paper hearts, copper satin ribbon, one cream rose petal on deep burgundy and navy.",
+                       "third_party_photo":  false,
+                       "rights":  "Original generated project artwork for Ziyade Emlak commercial use; no third-party stock photo license is claimed."
+                   },
+                   {
+                       "file":  "family.webp",
+                       "source":  "Original Imagegen artwork; archived at output/gift-compact-art-source/family.png",
+                       "method":  "Built-in image_gen",
+                       "prompt":  "Premium commercial editorial 3D paper sculpture / studio still life for a Turkish personalized gift store compact banner. No text, letters, logos, watermark, people, mugs, clothing, magnets or coffee sets. Square composition, clear centered shapes, safe padding, navy/orange palette, refined material details and soft cinematic studio light. Thematic supporting art, separate from the real store product photos. Three cream and peach paper flowers, rounded leaves, a small gold heart and navy ribbon on deep teal.",
+                       "third_party_photo":  false,
+                       "rights":  "Original generated project artwork for Ziyade Emlak commercial use; no third-party stock photo license is claimed."
+                   },
+                   {
+                       "file":  "profession.webp",
+                       "source":  "Original Imagegen artwork; archived at output/gift-compact-art-source/profession.png",
+                       "method":  "Built-in image_gen",
+                       "prompt":  "Premium commercial editorial 3D paper sculpture / studio still life for a Turkish personalized gift store compact banner. No text, letters, logos, watermark, people, mugs, clothing, magnets or coffee sets. Square composition, clear centered shapes, safe padding, navy/orange palette, refined material details and soft cinematic studio light. Thematic supporting art, separate from the real store product photos. Open cream notebook, two orange and gold pencils, white daisy, folded navy ribbon and restrained gold sparkles on midnight navy.",
+                       "third_party_photo":  false,
+                       "rights":  "Original generated project artwork for Ziyade Emlak commercial use; no third-party stock photo license is claimed."
+                   },
+                   {
+                       "file":  "national.webp",
+                       "source":  "Original Imagegen artwork; archived at output/gift-compact-art-source/national.png",
+                       "method":  "Built-in image_gen",
+                       "prompt":  "Premium commercial editorial 3D paper sculpture / studio still life for a Turkish personalized gift store compact banner. No text, letters, logos, watermark, people, mugs, clothing, magnets or coffee sets. Square composition, clear centered shapes, safe padding, navy/orange palette, refined material details and soft cinematic studio light. Thematic supporting art, separate from the real store product photos. Rich red satin ribbon, red and ivory paper rosettes, small gold laurel on navy. No generated flag or emblem; Turkish symbols added as precise original vector artwork.",
+                       "third_party_photo":  false,
+                       "rights":  "Original generated project artwork for Ziyade Emlak commercial use; no third-party stock photo license is claimed."
+                   },
+                   {
+                       "file":  "spiritual.webp",
+                       "source":  "Original Imagegen artwork; archived at output/gift-compact-art-source/spiritual.png",
+                       "method":  "Built-in image_gen",
+                       "prompt":  "Premium commercial editorial 3D paper sculpture / studio still life for a Turkish personalized gift store compact banner. No text, letters, logos, watermark, people, mugs, clothing, magnets or coffee sets. Square composition, clear centered shapes, safe padding, navy/orange palette, refined material details and soft cinematic studio light. Thematic supporting art, separate from the real store product photos. Brass Ramadan lantern with gentle light, Islamic geometric paper arch and small gold crescent on midnight teal. No script.",
+                       "third_party_photo":  false,
+                       "rights":  "Original generated project artwork for Ziyade Emlak commercial use; no third-party stock photo license is claimed."
+                   },
+                   {
+                       "file":  "respect.webp",
+                       "source":  "Original Imagegen artwork; archived at output/gift-compact-art-source/respect.png",
+                       "method":  "Built-in image_gen",
+                       "prompt":  "Premium commercial editorial 3D paper sculpture / studio still life for a Turkish personalized gift store compact banner. No text, letters, logos, watermark, people, mugs, clothing, magnets or coffee sets. Square composition, clear centered shapes, safe padding, navy/orange palette, refined material details and soft cinematic studio light. Thematic supporting art, separate from the real store product photos. Ivory laurel sprig and subtle charcoal remembrance ribbon on very dark navy. Quiet dignified light, no cheerful confetti or portrait.",
+                       "third_party_photo":  false,
+                       "rights":  "Original generated project artwork for Ziyade Emlak commercial use; no third-party stock photo license is claimed."
+                   },
+                   {
+                       "file":  "dental.webp",
+                       "source":  "Original Imagegen artwork; archived at output/gift-compact-art-source/dental.png",
+                       "method":  "Built-in image_gen",
+                       "prompt":  "Premium commercial editorial 3D paper sculpture / studio still life for a Turkish personalized gift store compact banner. No text, letters, logos, watermark, people, mugs, clothing, magnets or coffee sets. Square composition, clear centered shapes, safe padding, navy/orange palette, refined material details and soft cinematic studio light. Thematic supporting art, separate from the real store product photos. Glossy ivory tooth sculpture, gold dental mirror and small orange paper flower on midnight navy. Premium supporting art, no medical treatment offer.",
+                       "third_party_photo":  false,
+                       "rights":  "Original generated project artwork for Ziyade Emlak commercial use; no third-party stock photo license is claimed."
+                   },
+                   {
+                       "file":  "occasions/fixed-01-01.webp",
+                       "occasion":  "Yeni Yıl",
+                       "id":  "fixed-01-01",
+                       "theme":  "celebrate",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "celebrate"
+                   },
+                   {
+                       "file":  "occasions/fixed-01-07.webp",
+                       "occasion":  "Osmaniye’nin Kurtuluş Günü",
+                       "id":  "fixed-01-07",
+                       "theme":  "national",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "national"
+                   },
+                   {
+                       "file":  "occasions/fixed-02-14.webp",
+                       "occasion":  "Sevgililer Günü",
+                       "id":  "fixed-02-14",
+                       "theme":  "love",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "love"
+                   },
+                   {
+                       "file":  "occasions/fixed-02-28.webp",
+                       "occasion":  "Sivil Savunma Günü",
+                       "id":  "fixed-02-28",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-03-08.webp",
+                       "occasion":  "Dünya Kadınlar Günü",
+                       "id":  "fixed-03-08",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-03-12.webp",
+                       "occasion":  "İstiklâl Marşı’nın Kabulü ve Mehmet Akif Ersoy’u Anma Günü",
+                       "id":  "fixed-03-12",
+                       "theme":  "respect",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "respect"
+                   },
+                   {
+                       "file":  "occasions/fixed-03-14.webp",
+                       "occasion":  "Tıp Bayramı",
+                       "id":  "fixed-03-14",
+                       "theme":  "profession",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "profession"
+                   },
+                   {
+                       "file":  "occasions/fixed-03-18.webp",
+                       "occasion":  "Çanakkale Zaferi ve Şehitleri Anma Günü",
+                       "id":  "fixed-03-18",
+                       "theme":  "respect",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "respect"
+                   },
+                   {
+                       "file":  "occasions/fixed-03-21.webp",
+                       "occasion":  "Nevruz Bayramı",
+                       "id":  "fixed-03-21",
+                       "theme":  "celebrate",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "celebrate"
+                   },
+                   {
+                       "file":  "occasions/fixed-03-22.webp",
+                       "occasion":  "Dünya Su Günü",
+                       "id":  "fixed-03-22",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-03-27.webp",
+                       "occasion":  "Dünya Tiyatrolar Günü",
+                       "id":  "fixed-03-27",
+                       "theme":  "celebrate",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "celebrate"
+                   },
+                   {
+                       "file":  "occasions/fixed-04-02.webp",
+                       "occasion":  "Dünya Otizm Farkındalık Günü",
+                       "id":  "fixed-04-02",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-04-07.webp",
+                       "occasion":  "Dünya Sağlık Günü",
+                       "id":  "fixed-04-07",
+                       "theme":  "profession",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "profession"
+                   },
+                   {
+                       "file":  "occasions/fixed-04-23.webp",
+                       "occasion":  "Ulusal Egemenlik ve Çocuk Bayramı",
+                       "id":  "fixed-04-23",
+                       "theme":  "national",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "national"
+                   },
+                   {
+                       "file":  "occasions/fixed-04-26.webp",
+                       "occasion":  "Dünya Fikrî Mülkiyet Günü",
+                       "id":  "fixed-04-26",
+                       "theme":  "profession",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "profession"
+                   },
+                   {
+                       "file":  "occasions/fixed-05-01.webp",
+                       "occasion":  "Emek ve Dayanışma Günü",
+                       "id":  "fixed-05-01",
+                       "theme":  "profession",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "profession"
+                   },
+                   {
+                       "file":  "occasions/fixed-05-12.webp",
+                       "occasion":  "Hemşireler Günü",
+                       "id":  "fixed-05-12",
+                       "theme":  "profession",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "profession"
+                   },
+                   {
+                       "file":  "occasions/fixed-05-15.webp",
+                       "occasion":  "Uluslararası Aile Günü",
+                       "id":  "fixed-05-15",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-05-19.webp",
+                       "occasion":  "Atatürk’ü Anma, Gençlik ve Spor Bayramı",
+                       "id":  "fixed-05-19",
+                       "theme":  "national",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "national"
+                   },
+                   {
+                       "file":  "occasions/fixed-05-25.webp",
+                       "occasion":  "Etik Günü",
+                       "id":  "fixed-05-25",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-05-29.webp",
+                       "occasion":  "İstanbul’un Fethi",
+                       "id":  "fixed-05-29",
+                       "theme":  "national",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "national"
+                   },
+                   {
+                       "file":  "occasions/fixed-06-05.webp",
+                       "occasion":  "Dünya Çevre Günü",
+                       "id":  "fixed-06-05",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-07-15.webp",
+                       "occasion":  "Demokrasi ve Millî Birlik Günü",
+                       "id":  "fixed-07-15",
+                       "theme":  "respect",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "respect"
+                   },
+                   {
+                       "file":  "occasions/fixed-08-30.webp",
+                       "occasion":  "Zafer Bayramı",
+                       "id":  "fixed-08-30",
+                       "theme":  "national",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "national"
+                   },
+                   {
+                       "file":  "occasions/fixed-09-08.webp",
+                       "occasion":  "Uluslararası Okuryazarlık Günü",
+                       "id":  "fixed-09-08",
+                       "theme":  "profession",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "profession"
+                   },
+                   {
+                       "file":  "occasions/fixed-09-19.webp",
+                       "occasion":  "Gaziler Günü",
+                       "id":  "fixed-09-19",
+                       "theme":  "respect",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "respect"
+                   },
+                   {
+                       "file":  "occasions/fixed-10-01.webp",
+                       "occasion":  "Dünya Yaşlılar Günü",
+                       "id":  "fixed-10-01",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-10-04.webp",
+                       "occasion":  "Hayvanları Koruma Günü",
+                       "id":  "fixed-10-04",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-10-05.webp",
+                       "occasion":  "Dünya Öğretmenler Günü",
+                       "id":  "fixed-10-05",
+                       "theme":  "profession",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "profession"
+                   },
+                   {
+                       "file":  "occasions/fixed-10-11.webp",
+                       "occasion":  "Dünya Kız Çocukları Günü",
+                       "id":  "fixed-10-11",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-10-29.webp",
+                       "occasion":  "Cumhuriyet Bayramı",
+                       "id":  "fixed-10-29",
+                       "theme":  "national",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "national"
+                   },
+                   {
+                       "file":  "occasions/fixed-11-10.webp",
+                       "occasion":  "Atatürk’ü Anma Günü",
+                       "id":  "fixed-11-10",
+                       "theme":  "respect",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "respect"
+                   },
+                   {
+                       "file":  "occasions/fixed-11-20.webp",
+                       "occasion":  "Dünya Çocuk Hakları Günü",
+                       "id":  "fixed-11-20",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-11-22.webp",
+                       "occasion":  "Diş Hekimleri Günü",
+                       "id":  "fixed-11-22",
+                       "theme":  "profession",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "dental"
+                   },
+                   {
+                       "file":  "occasions/fixed-11-24.webp",
+                       "occasion":  "Öğretmenler Günü",
+                       "id":  "fixed-11-24",
+                       "theme":  "profession",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "profession"
+                   },
+                   {
+                       "file":  "occasions/fixed-12-03.webp",
+                       "occasion":  "Dünya Engelliler Günü",
+                       "id":  "fixed-12-03",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-12-05.webp",
+                       "occasion":  "Dünya Gönüllüler Günü",
+                       "id":  "fixed-12-05",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/fixed-12-10.webp",
+                       "occasion":  "İnsan Hakları Günü",
+                       "id":  "fixed-12-10",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/mother.webp",
+                       "occasion":  "Anneler Günü",
+                       "id":  "mother",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/father.webp",
+                       "occasion":  "Babalar Günü",
+                       "id":  "father",
+                       "theme":  "family",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "family"
+                   },
+                   {
+                       "file":  "occasions/religious-mirac-kandili.webp",
+                       "occasion":  "Miraç Kandili",
+                       "id":  "religious-mirac-kandili",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-berat-kandili.webp",
+                       "occasion":  "Berat Kandili",
+                       "id":  "religious-berat-kandili",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-ramazan-ayi.webp",
+                       "occasion":  "Ramazan Ayı",
+                       "id":  "religious-ramazan-ayi",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-kadir-gecesi.webp",
+                       "occasion":  "Kadir Gecesi",
+                       "id":  "religious-kadir-gecesi",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-ramazan-bayrami-arefesi.webp",
+                       "occasion":  "Ramazan Bayramı Arefesi",
+                       "id":  "religious-ramazan-bayrami-arefesi",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-ramazan-bayrami.webp",
+                       "occasion":  "Ramazan Bayramı",
+                       "id":  "religious-ramazan-bayrami",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-kurban-bayrami-arefesi.webp",
+                       "occasion":  "Kurban Bayramı Arefesi",
+                       "id":  "religious-kurban-bayrami-arefesi",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-kurban-bayrami.webp",
+                       "occasion":  "Kurban Bayramı",
+                       "id":  "religious-kurban-bayrami",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-hicri-yilbasi.webp",
+                       "occasion":  "Hicri Yılbaşı",
+                       "id":  "religious-hicri-yilbasi",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-asure-gunu.webp",
+                       "occasion":  "Aşure Günü",
+                       "id":  "religious-asure-gunu",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-mevlid-kandili.webp",
+                       "occasion":  "Mevlid Kandili",
+                       "id":  "religious-mevlid-kandili",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-uc-aylarin-baslangici.webp",
+                       "occasion":  "Üç Ayların Başlangıcı",
+                       "id":  "religious-uc-aylarin-baslangici",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/religious-regaip-kandili.webp",
+                       "occasion":  "Regaip Kandili",
+                       "id":  "religious-regaip-kandili",
+                       "theme":  "spiritual",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "spiritual"
+                   },
+                   {
+                       "file":  "occasions/personal-dogum-gunu.webp",
+                       "occasion":  "Doğum Günü",
+                       "id":  "personal-dogum-gunu",
+                       "theme":  "love",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "love"
+                   },
+                   {
+                       "file":  "occasions/personal-evlilik-yil-donumu.webp",
+                       "occasion":  "Evlilik Yıl Dönümü",
+                       "id":  "personal-evlilik-yil-donumu",
+                       "theme":  "love",
+                       "composition":  "Original generated theme + project vector frame/date seal. No text rasterization of the advertisement headline; no product or price changes.",
+                       "art_source":  "love"
+                   }
+               ]
+}

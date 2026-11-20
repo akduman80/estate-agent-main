@@ -93,6 +93,8 @@ final class GiftOccasionCalendar
         $perennials = [];
         foreach ($settings['events'] ?? [] as $event) {
             if (! ($event['active'] ?? false)) continue;
+            $event['memorial'] = in_array($event['id'] ?? '', ['fixed-03-12', 'fixed-03-18', 'fixed-07-15', 'fixed-09-19', 'fixed-11-10'], true)
+                || (($event['theme'] ?? '') === 'respect' && ($event['respect'] ?? false));
             if (in_array($event['id'] ?? '', ['fixed-03-12', 'fixed-03-18', 'fixed-07-15', 'fixed-09-19', 'fixed-11-10'], true)) {
                 $event['respect'] = true;
                 $event['theme'] = 'respect';
@@ -100,6 +102,7 @@ final class GiftOccasionCalendar
             $event['products'] = array_values(array_intersect($event['products'] ?? [], array_keys(config('gift_occasions.products'))));
             $event['media_url'] = $this->mediaUrl($event['media'] ?? null);
             $event['media_type'] = str_ends_with(strtolower($event['media'] ?? ''), '.mp4') ? 'video' : 'image';
+            $event['art_url'] = $this->artUrl($event);
             if (($event['rule'] ?? '') === 'always') { $perennials[] = $event; continue; }
             for ($y = $year - 1; $y <= $year + 2; $y++) {
                 foreach ($this->dates($event, $y, $religious) as [$date, $duration, $source]) {
@@ -124,6 +127,15 @@ final class GiftOccasionCalendar
         return Storage::disk('gift_occasions')->exists($path) ? Storage::disk('gift_occasions')->url($path) : null;
     }
 
+    private function artUrl(array $event): string
+    {
+        $id = $event['id'] ?? '';
+        $theme = in_array($event['theme'] ?? '', array_keys(config('gift_occasions.themes')), true) ? $event['theme'] : 'celebrate';
+        $relative = 'images/gift-occasions/showcase/occasions/'.$id.'.webp';
+        if (preg_match('/^[a-zA-Z0-9_-]+$/D', $id) && is_file(public_path($relative))) return '/'.$relative;
+        return '/images/gift-occasions/showcase/'.$theme.'.webp';
+    }
+
     private function dates(array $event, int $year, array $religious): array
     {
         $rule = $event['rule'] ?? 'once';
@@ -146,10 +158,17 @@ final class GiftOccasionCalendar
     public function active(array $bundle, string $today): array
     {
         $active = array_values(array_filter($bundle['events'], fn ($e) => $today >= $e['start_date'] && $today <= min($e['end_date'], $e['last_date'])));
-        $memorial = array_values(array_filter($active, fn ($e) => $e['respect'] && $today >= $e['date'] && $today <= $e['last_date']));
+        usort($active, fn ($a, $b) => ((int) ($a['respect'] ?? false) <=> (int) ($b['respect'] ?? false)) ?: strcmp($a['date'], $b['date']));
+        $memorial = array_values(array_filter($active, fn ($e) => ($e['memorial'] ?? false) && $today >= $e['date'] && $today <= $e['last_date']));
         $mourning = $bundle['mourning_start'] && $bundle['mourning_end'] && $today >= $bundle['mourning_start'] && $today <= $bundle['mourning_end'];
-        if ($mourning) return [['title' => 'Saygı ve rahmetle anıyoruz', 'copy' => 'Kaybettiklerimizin hatırası önünde saygıyla eğiliyoruz.', 'theme' => 'respect', 'respect' => true, 'products' => []]];
+        if ($mourning) return [['title' => 'Saygı ve rahmetle anıyoruz', 'copy' => 'Kaybettiklerimizin hatırası önünde saygıyla eğiliyoruz.', 'theme' => 'respect', 'respect' => true, 'memorial' => true, 'products' => [], 'art_url' => '/images/gift-occasions/showcase/respect.webp']];
         $perennials = array_values(array_filter($bundle['perennials'], fn ($e) => (! ($e['start'] ?? null) || $today >= $e['start']) && (! ($e['end'] ?? null) || $today <= $e['end'])));
-        return $memorial ?: ($active ?: $perennials);
+        return $memorial ?: ($active ?: ($perennials ?: [$this->fallback()]));
+    }
+
+    public function fallback(): array
+    {
+        return ['id' => 'fallback-gifts', 'title' => 'Her güne özel bir hediye', 'copy' => 'Fotoğrafınızla, isminizle, size özel bir hatıra.', 'theme' => 'celebrate', 'respect' => false, 'memorial' => false,
+            'products' => ['mug', 'coffee2', 'magnet'], 'art_url' => '/images/gift-occasions/showcase/celebrate.webp'];
     }
 }

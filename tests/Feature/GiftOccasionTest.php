@@ -84,6 +84,29 @@ class GiftOccasionTest extends TestCase
         $this->assertCount(1, $active); $this->assertSame([], $active[0]['products']);
     }
 
+    public function test_awareness_days_do_not_hide_upcoming_gift_advertisements(): void
+    {
+        $c = $this->calendar(); $bundle = $c->bundle($c->defaults(), 2026);
+        $active = $c->active($bundle, '2026-11-20');
+        $this->assertSame('Diş Hekimleri Günü', $active[0]['title']);
+        $this->assertContains('Öğretmenler Günü', array_column($active, 'title'));
+        $this->assertContains('Dünya Çocuk Hakları Günü', array_column($active, 'title'));
+        foreach ($c->active($bundle, '2026-11-10') as $event) $this->assertTrue($event['memorial']);
+    }
+
+    public function test_general_advertisement_fills_an_empty_calendar_and_all_default_art_is_local(): void
+    {
+        $c = $this->calendar(); $settings = $c->defaults(); $settings['events'] = [];
+        $active = $c->active($c->bundle($settings, 2026), '2026-08-01');
+        $this->assertSame('Her güne özel bir hediye', $active[0]['title']);
+        $this->assertNotEmpty($active[0]['products']);
+        $bundle = $c->bundle($c->defaults(), 2026);
+        foreach (array_merge($bundle['events'], $bundle['perennials']) as $event) {
+            $this->assertStringStartsWith('/images/gift-occasions/showcase/', $event['art_url']);
+            $this->assertFileExists(public_path(ltrim($event['art_url'], '/')));
+        }
+    }
+
     public function test_missing_religious_year_is_never_guessed_and_leap_day_is_validated(): void
     {
         $c = $this->calendar(); $s = $c->defaults();
