@@ -1,0 +1,83 @@
+{
+    "source": "User-supplied hediyelik-referans.png",
+    "source_sha256": "9dfb1aa77cb976516de015a687308c05d53b13264b6028ac6e90c41d3191566c",
+    "source_dimensions": [
+        941,
+        1672
+    ],
+    "permission": "User explicitly requested cropping these six product photo areas for this website. No third-party stock license is asserted.",
+    "assets": [
+        {
+            "file": "mug.webp",
+            "crop": [
+                30,
+                556,
+                430,
+                132
+            ],
+            "width": 430,
+            "height": 132,
+            "sha256": "906b214f56771dedf8144ba8f69f625a5545394b1fbfbc6edac7d9399ebe9c42"
+        },
+        {
+            "file": "coffee.webp",
+            "crop": [
+                482,
+                556,
+                430,
+                132
+            ],
+            "width": 430,
+            "height": 132,
+            "sha256": "fdf16b86ef10782b9366e220b290b33151a68238d21d0bc2082dea83af690103"
+        },
+        {
+            "file": "textile.webp",
+            "crop": [
+                30,
+                767,
+                430,
+                121
+            ],
+            "width": 430,
+            "height": 121,
+            "sha256": "a8c77fade241a075674a4296a455d87ffd1dda0ca1347871a8481ace5e212321"
+        },
+        {
+            "file": "towel.webp",
+            "crop": [
+                482,
+                767,
+                430,
+                121
+            ],
+            "width": 430,
+            "height": 121,
+            "sha256": "e82768ba7e6430c826ca00001af20747f60c639998a199fde3c34d7fa6ff4084"
+        },
+        {
+            "file": "magnet.webp",
+            "crop": [
+                30,
+                966,
+                430,
+                124
+            ],
+            "width": 430,
+            "height": 124,
+            "sha256": "9f7c3430ee87d05a034307c22cf3afc71d816992f795f8e94558595ad0b33e3f"
+        },
+        {
+            "file": "polo.webp",
+            "crop": [
+                482,
+                966,
+                430,
+                124
+            ],
+            "width": 430,
+            "height": 124,
+            "sha256": "4c654ede6d788c896a44d4f09fd7c51e789609d4be9fd4da2c6d3812c9cb9be9"
+        }
+    ]
+}
