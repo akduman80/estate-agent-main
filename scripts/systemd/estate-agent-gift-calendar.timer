@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily official gift occasions calendar refresh in Turkey time
+
+[Timer]
+OnCalendar=*-*-* 03:20:00 Europe/Istanbul
+Persistent=true
+Unit=estate-agent-gift-calendar.service
+
+[Install]
+WantedBy=timers.target

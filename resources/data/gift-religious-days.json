@@ -1,0 +1,41 @@
+{
+  "2026": {
+    "source": "https://vakithesaplama.diyanet.gov.tr/dinigunler.php?yil=2026",
+    "checked_at": "2026-11-20",
+    "events": [
+      ["2026-01-15", "Miraç Kandili", 1], ["2026-02-02", "Berat Kandili", 1],
+      ["2026-02-19", "Ramazan Ayı", 29], ["2026-03-16", "Kadir Gecesi", 1],
+      ["2026-03-19", "Ramazan Bayramı Arefesi", 1], ["2026-03-20", "Ramazan Bayramı", 3],
+      ["2026-05-26", "Kurban Bayramı Arefesi", 1], ["2026-05-27", "Kurban Bayramı", 4],
+      ["2026-06-16", "Hicri Yılbaşı", 1], ["2026-06-25", "Aşure Günü", 1],
+      ["2026-08-24", "Mevlid Kandili", 1], ["2026-12-10", "Üç Ayların Başlangıcı", 1],
+      ["2026-12-10", "Regaip Kandili", 1]
+    ]
+  },
+  "2027": {
+    "source": "https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=154",
+    "checked_at": "2026-11-20",
+    "events": [
+      ["2027-01-04", "Miraç Kandili", 1], ["2027-01-22", "Berat Kandili", 1],
+      ["2027-02-08", "Ramazan Ayı", 29], ["2027-03-05", "Kadir Gecesi", 1],
+      ["2027-03-08", "Ramazan Bayramı Arefesi", 1], ["2027-03-09", "Ramazan Bayramı", 3],
+      ["2027-05-15", "Kurban Bayramı Arefesi", 1], ["2027-05-16", "Kurban Bayramı", 4],
+      ["2027-06-06", "Hicri Yılbaşı", 1], ["2027-06-15", "Aşure Günü", 1],
+      ["2027-08-13", "Mevlid Kandili", 1], ["2027-11-29", "Üç Ayların Başlangıcı", 1],
+      ["2027-12-02", "Regaip Kandili", 1], ["2027-12-24", "Miraç Kandili", 1]
+    ]
+  },
+  "2028": {
+    "source": "https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=185",
+    "checked_at": "2026-11-20",
+    "events": [
+      ["2028-01-11", "Berat Kandili", 1], ["2028-01-28", "Ramazan Ayı", 29],
+      ["2028-02-22", "Kadir Gecesi", 1], ["2028-02-25", "Ramazan Bayramı Arefesi", 1],
+      ["2028-02-26", "Ramazan Bayramı", 3], ["2028-05-04", "Kurban Bayramı Arefesi", 1],
+      ["2028-05-05", "Kurban Bayramı", 4], ["2028-05-25", "Hicri Yılbaşı", 1],
+      ["2028-06-03", "Aşure Günü", 1], ["2028-08-02", "Mevlid Kandili", 1],
+      ["2028-11-18", "Üç Ayların Başlangıcı", 1], ["2028-11-23", "Regaip Kandili", 1],
+      ["2028-12-13", "Miraç Kandili", 1], ["2028-12-30", "Berat Kandili", 1]
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Ziyade Emlak gift occasions official religious calendar refresh
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/estate-agent
+ExecStart=/usr/bin/php artisan gifts:refresh-religious-calendar
+TimeoutStartSec=180
+UMask=0002

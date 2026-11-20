@@ -30,6 +30,16 @@ return [
 
     'disks' => [
 
+        // Gift occasion uploads stay local; existing public/R2 integrations are unchanged.
+        'gift_occasions' => [
+            'driver' => 'local',
+            'root' => storage_path('app/public'),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'visibility' => 'public',
+            'throw' => true,
+            'report' => false,
+        ],
+
         // Independent opt-in disks. Existing disks and upload flows remain unchanged.
         'r2_public' => [
             'driver' => 's3',

@@ -1,0 +1,67 @@
+[
+  {
+    "file": "celebrate.webp",
+    "original": "celebrate.svg",
+    "source": "Original SVG artwork in scripts/generate-gift-occasion-assets.mjs",
+    "license": "Created for this project; commercial use by Ziyade Emlak",
+    "attribution_required": false
+  },
+  {
+    "file": "love.webp",
+    "original": "love.svg",
+    "source": "Original SVG artwork in scripts/generate-gift-occasion-assets.mjs",
+    "license": "Created for this project; commercial use by Ziyade Emlak",
+    "attribution_required": false
+  },
+  {
+    "file": "family.webp",
+    "original": "family.svg",
+    "source": "Original SVG artwork in scripts/generate-gift-occasion-assets.mjs",
+    "license": "Created for this project; commercial use by Ziyade Emlak",
+    "attribution_required": false
+  },
+  {
+    "file": "profession.webp",
+    "original": "profession.svg",
+    "source": "Original SVG artwork in scripts/generate-gift-occasion-assets.mjs",
+    "license": "Created for this project; commercial use by Ziyade Emlak",
+    "attribution_required": false
+  },
+  {
+    "file": "national.webp",
+    "original": "national.svg",
+    "source": "Original SVG artwork in scripts/generate-gift-occasion-assets.mjs",
+    "license": "Created for this project; commercial use by Ziyade Emlak",
+    "attribution_required": false
+  },
+  {
+    "file": "spiritual.webp",
+    "original": "spiritual.svg",
+    "source": "Original SVG artwork in scripts/generate-gift-occasion-assets.mjs",
+    "license": "Created for this project; commercial use by Ziyade Emlak",
+    "attribution_required": false
+  },
+  {
+    "file": "respect.webp",
+    "original": "respect.svg",
+    "source": "Original SVG artwork in scripts/generate-gift-occasion-assets.mjs",
+    "license": "Created for this project; commercial use by Ziyade Emlak",
+    "attribution_required": false
+  },
+  {
+    "files": [
+      "products/mug.webp",
+      "products/magnet.webp",
+      "products/small-magnet.webp",
+      "products/shirt.webp",
+      "products/sweatshirt.webp",
+      "products/towel.webp",
+      "products/polo.webp",
+      "products/coffee2.webp",
+      "products/coffee6.webp"
+    ],
+    "source": "Existing Ziyade Emlak storefront HTML at production release 5aa47b5; copied and resized, no new third-party photos",
+    "license": "Existing project asset; original rights and provenance are unchanged. This task does not claim an independent third-party license.",
+    "verified_at": "2026-11-20"
+  }
+]
