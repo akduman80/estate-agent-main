@@ -6,6 +6,7 @@
     $dentists = ($occasion['id'] ?? '') === 'fixed-11-22';
     $wa = fn($message) => 'https://wa.me/905303607769?text='.rawurlencode($message);
     $generalUrl = $wa('Merhaba, kişiye özel baskı ve hediye siparişi vermek istiyorum.');
+    $logoUrl = app(\App\Services\SiteLogoService::class)->url('fe-assets/assets/img/zydemlak-logo-transparent.png');
     $products = [
         ['mug', 'Kupa Bardak', '250 TL', 'Aile fotoğrafı baskılı beyaz kupa.', false],
         ['coffee', 'Türk Kahvesi Takımı', '2 ve 6 kişilik', 'Çiçek desenli Türk kahvesi takımı.', false],
@@ -21,25 +22,25 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Ziyade Hediye | Kişiye Özel Baskı · Osmaniye</title>
-    <meta name="description" content="Kişiye özel kupa, kahve takımı, tekstil, havlu ve magnet baskısı. Osmaniye içi elden teslim, peşin ödeme. Kargo yok.">
+    <meta name="description" content="Kişiye özel kupa, kahve takımı, tekstil, havlu ve magnet baskısı. Osmaniye içinde elden teslim, peşin ödeme. Kargo yok.">
     <link rel="stylesheet" href="{{ asset('css/gift-reference.css') }}?v={{ filemtime(public_path('css/gift-reference.css')) }}">
     <script src="{{ asset('js/gift-reference.js') }}?v={{ filemtime(public_path('js/gift-reference.js')) }}" defer></script>
 </head>
 <body class="gift-reference">
     <header class="gift-header"><div class="gift-header-inner">
-        <a class="gift-brand" href="{{ route('gifts.index') }}">Ziyade Hediye</a>
+        <a class="gift-brand" href="https://www.zydemlak.com/" aria-label="ZYD Emlak ana sayfa"><img src="{{ $logoUrl }}" alt="ZYD Emlak" decoding="async"></a>
         <a class="gift-button gift-header-wa" href="{{ $generalUrl }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
     </div></header>
     <main>
         <section class="gift-hero" aria-labelledby="gift-heading"><div class="gift-content">
-            <h1 id="gift-heading">Fotoğrafınız, adınız, logonuz — <span>hediyeye dönüşsün.</span></h1>
-            <p class="gift-intro">Kupa, kahve takımı, tişört, havlu ve magnet. Tasarımı WhatsApp'tan gönderin, biz basalım.</p>
-            <a class="gift-button gift-hero-wa" href="{{ $generalUrl }}" target="_blank" rel="noopener noreferrer">WhatsApp'tan Yaz</a>
-            <p class="gift-terms">Osmaniye içi elden teslim · Peşin ödeme · Kargo yok</p>
+            <h1 id="gift-heading">Fotoğrafınız, adınız veya logonuz <span>hediyeye dönüşsün.</span></h1>
+            <p class="gift-intro">Kupa, kahve takımı, tişört, havlu ve magnet üzerine kişiye özel baskı. Tasarımınızı WhatsApp’tan gönderin, biz basalım.</p>
+            <a class="gift-button gift-hero-wa" href="{{ $generalUrl }}" target="_blank" rel="noopener noreferrer">WhatsApp’tan Yaz</a>
+            <p class="gift-terms">Osmaniye içinde elden teslim · Peşin ödeme · Kargo yok</p>
         </div></section>
         <div class="gift-content gift-body">
             <section class="gift-prices" aria-label="Baskı fiyatları">
-                <div class="gift-price"><span>Kupa bardak</span><strong>250 TL</strong><span>baskı dahil</span></div>
+                <div class="gift-price"><span>Kupa bardak</span><strong>250 TL</strong><span>Baskı dahil</span></div>
                 <div class="gift-price gift-price-textile"><span>Kendi tekstiliniz</span><strong>200 TL</strong><span>A4 baskı</span></div>
             </section>
             <section class="gift-catalog" aria-labelledby="catalog-heading">
@@ -61,7 +62,7 @@
             </section>
             <section class="gift-order" aria-labelledby="order-heading">
                 <h2 id="order-heading">3 adımda sipariş</h2>
-                <ol><li>Tasarımı WhatsApp'tan gönderin</li><li>Önizlemeyi onaylayın</li><li>Osmaniye'de elden teslim alın</li></ol>
+                <ol><li>Tasarımınızı WhatsApp’tan gönderin</li><li>Önizlemeyi onaylayın</li><li>Osmaniye’de elden teslim alın</li></ol>
             </section>
             @if($bundle['enabled'])
             <section class="gift-occasion {{ $memorial ? 'gift-memorial' : '' }}" aria-labelledby="occasion-heading">
@@ -87,7 +88,7 @@
             </details>
         </div>
     </main>
-    <footer class="gift-sticky"><a class="gift-button" href="{{ $generalUrl }}" target="_blank" rel="noopener noreferrer">WhatsApp'tan Hemen Yaz</a></footer>
+    <footer class="gift-sticky"><a class="gift-button" href="{{ $generalUrl }}" target="_blank" rel="noopener noreferrer">WhatsApp’tan Hemen Yaz</a></footer>
     <script type="application/json" data-gift-calendar>@json($bundle)</script>
 </body>
 </html>
