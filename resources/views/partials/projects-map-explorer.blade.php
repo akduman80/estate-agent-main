@@ -1,4 +1,4 @@
-<section id="projects-map-explorer" class="project-explorer mb-8" aria-label="Projeler Haritası"
+<section id="projects-map-explorer" class="project-explorer mb-8" data-map-measurements aria-label="Projeler Haritası"
     data-records="{{ json_encode($mapProjects, JSON_UNESCAPED_UNICODE) }}"
     data-parcel-url="{{ route('projects.parcel.lookup') }}" data-regions-url="{{ route('projects.map.regions') }}"
     data-address-url="{{ route('projects.map.address') }}">
@@ -10,6 +10,7 @@
         <button type="button" data-action="address" aria-expanded="false">Adrese Git</button>
         <button type="button" data-action="parcel" aria-expanded="false">Ada/Parselle Git</button>
         <button type="button" data-action="location">Konumum</button>
+        <button type="button" data-measure-toggle aria-pressed="false">Mesafe ölç</button>
         <button type="button" data-action="selected" hidden>Seçilen konum</button>
         <label><input type="checkbox" data-layer="ilan" checked> İlanları Göster</label>
         <label><input type="checkbox" data-layer="proje" checked> Projeleri Göster</label>
@@ -19,6 +20,13 @@
         <button type="button" data-basemap="satellite" aria-pressed="false">Uydu</button>
         <label><input type="checkbox" data-boundary checked> Parsel sınırı</label>
         <span data-count></span>
+    </div>
+    <div class="project-explorer__measurement" data-measure-panel hidden>
+        <p data-measure-status role="status" aria-live="polite">Başlangıç noktasını seçin</p>
+        <div class="project-explorer__measure-actions">
+            <button type="button" data-measure-clear>Temizle</button>
+            <button type="button" data-measure-close>Kapat</button>
+        </div>
     </div>
     <div class="project-explorer__body">
         <div id="project-map" class="project-explorer__map" aria-label="İlan ve proje konumları"></div>
@@ -49,7 +57,7 @@
             <section data-location-details hidden>
                 <h3>Seçilen konum</h3>
                 <dl>
-                    @foreach(['address' => 'Adres', 'city' => 'İl', 'district' => 'İlçe', 'neighborhood' => 'Mahalle / Köy', 'street' => 'Sokak', 'door' => 'Kapı numarası', 'block' => 'Ada', 'parcel' => 'Parsel', 'area' => 'Alan (m²)', 'quality' => 'Nitelik', 'coordinates' => 'Koordinatlar'] as $field => $label)
+                    @foreach(['address' => 'Adres', 'city' => 'İl', 'district' => 'İlçe', 'neighborhood' => 'Mahalle / Köy', 'street' => 'Sokak', 'door' => 'Kapı numarası', 'block' => 'Ada', 'parcel' => 'Parsel', 'area' => 'Alan (m²)', 'perimeter' => 'Parsel çevresi', 'quality' => 'Nitelik', 'coordinates' => 'Koordinatlar'] as $field => $label)
                         <div><dt>{{ $label }}</dt><dd data-field="{{ $field }}">Bulunamadı</dd></div>
                     @endforeach
                 </dl>

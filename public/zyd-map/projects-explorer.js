@@ -9,8 +9,106 @@
         return;
     }
     const L = window.L;
+    // GeoJSON is [longitude, latitude]; Leaflet is [latitude, longitude].
+    const parcelPerimeter = (geometry, L) => {
+        const polygons = geometry?.type === 'Polygon' ? [geometry.coordinates]
+            : geometry?.type === 'MultiPolygon' ? geometry.coordinates : null;
+        if (!Array.isArray(polygons) || !polygons.length) return null;
+        let total = 0;
+        for (const polygon of polygons) {
+            const ring = polygon?.[0]; // Exterior rings only, without joining separate parts.
+            if (!Array.isArray(ring) || ring.length < 3) return null;
+            if (!ring.every(p => Array.isArray(p) && p.length >= 2
+                && Number.isFinite(p[0]) && Math.abs(p[0]) <= 180
+                && Number.isFinite(p[1]) && Math.abs(p[1]) <= 90)) return null;
+            if (new Set(ring.map(p => `${p[0]},${p[1]}`)).size < 3) return null;
+            const points = ring.map(p => L.latLng(p[1], p[0]));
+            // On a closed ring the last-to-first edge has zero length.
+            for (let i = 0; i < points.length; i++) total += points[i].distanceTo(points[(i + 1) % points.length]);
+        }
+        return Number.isFinite(total) && total > 0 ? total : null;
+    };
+    const formatMeasurement = (value, digits = 2) => value.toLocaleString('tr-TR', { maximumFractionDigits: digits });
+
+    const attachMeasurement = (map, root, L) => {
+        if (!root.hasAttribute('data-map-measurements')) return null;
+        const toggle = root.querySelector('[data-measure-toggle]');
+        const panel = root.querySelector('[data-measure-panel]');
+        const status = root.querySelector('[data-measure-status]');
+        const clear = root.querySelector('[data-measure-clear]');
+        const close = root.querySelector('[data-measure-close]');
+        const layer = L.layerGroup();
+        let active = false;
+        let points = [];
+        const reset = () => {
+            layer.clearLayers();
+            points = [];
+            status.textContent = 'Başlangıç noktasını seçin';
+        };
+        const stop = () => {
+            active = false;
+            map.getContainer().classList.remove('zyd-map-measuring');
+            reset();
+            layer.remove();
+            panel.hidden = true;
+            toggle.setAttribute('aria-pressed', 'false');
+        };
+        const startOrStop = () => {
+            if (active) return stop();
+            active = true;
+            map.getContainer().classList.add('zyd-map-measuring');
+            reset();
+            layer.addTo(map);
+            panel.hidden = false;
+            toggle.setAttribute('aria-pressed', 'true');
+        };
+        toggle.addEventListener('click', startOrStop);
+        clear.addEventListener('click', reset);
+        close.addEventListener('click', stop);
+        return {
+            close: stop,
+            pick(latlng) {
+                if (!active) return false;
+                if (points.length === 2) return true;
+                const point = L.latLng(latlng.lat, latlng.lng);
+                points.push(point);
+                L.marker(point, { interactive: false, keyboard: false,
+                    icon: L.divIcon({ className: 'zyd-measure-point', html: points.length === 1 ? 'A' : 'B', iconSize: [28, 28], iconAnchor: [14, 14] }),
+                }).addTo(layer);
+                if (points.length === 1) status.textContent = 'Bitiş noktasını seçin';
+                else {
+                    L.polyline(points, { interactive: false, color: '#075fc5', weight: 4 }).addTo(layer);
+                    const metres = points[0].distanceTo(points[1]);
+                    status.textContent = `Kuş uçuşu mesafe: ${formatMeasurement(metres)} m · ${formatMeasurement(metres / 1000, 5)} km`;
+                }
+                return true;
+            },
+            destroy() {
+                stop();
+                toggle.removeEventListener('click', startOrStop);
+                clear.removeEventListener('click', reset);
+                close.removeEventListener('click', stop);
+            },
+        };
+    };
+
+
     const records = JSON.parse(root.dataset.records || '[]');
     const map = L.map('project-map').setView([37.074, 36.246], 12);
+    const measurement = attachMeasurement(map, root, L);
+    const cleanupMeasurement = () => {
+        measurement?.destroy();
+        measurementObserver.disconnect();
+        map.off('unload', cleanupMeasurement);
+        window.removeEventListener('pagehide', onPageHide);
+    };
+    const onPageHide = event => event.persisted ? measurement?.close() : cleanupMeasurement();
+    const measurementObserver = new MutationObserver(() => {
+        if (!root.isConnected) cleanupMeasurement();
+    });
+    measurementObserver.observe(document.documentElement, { childList: true, subtree: true });
+    map.on('unload', cleanupMeasurement);
+    window.addEventListener('pagehide', onPageHide);
     const basemaps = {
         normal: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -248,6 +346,8 @@
     });
     const useParcel = result => {
         if (!result?.found || !result.parcel) return;
+        const perimeter = parcelPerimeter(result.geometry, L);
+        selected.perimeter = perimeter === null ? '—' : `${formatMeasurement(perimeter)} m`;
         const parcel = result.parcel;
         for (const [field, value] of Object.entries({ city: parcel.province, district: parcel.district, neighborhood: parcel.neighborhood,
             block: parcel.block, parcel: parcel.parcel, area: parcel.area, quality: parcel.quality })) {
@@ -264,7 +364,7 @@
     const selectPoint = async (lat, lon, address = null, parcel = null) => {
         if (!validPoint(lat, lon)) return;
         const request = beginRequest();
-        selected = { latitude: lat, longitude: lon };
+        selected = { latitude: lat, longitude: lon, perimeter: '—' };
         doorChoices = [];
         choicesInParcel = false;
         addressLabels.clearLayers();
@@ -366,7 +466,10 @@
     };
     updateCount();
     status('Konum seçmek için haritaya dokunun veya arama yapın.');
-    map.on('click', event => { selectPoint(event.latlng.lat, event.latlng.lng); });
+    map.on('click', event => {
+        if (measurement?.pick(event.latlng)) return;
+        selectPoint(event.latlng.lat, event.latlng.lng);
+    });
     root.querySelectorAll('[data-layer]').forEach(input => input.addEventListener('change', () => {
         const group = groups[input.dataset.layer];
         if (input.checked) group.addTo(map); else group.remove();
