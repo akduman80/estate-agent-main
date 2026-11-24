@@ -1,5 +1,5 @@
-import {normalize,evaluate,points,plan,transcriptWord,drawWord} from './core.mjs';
-import {words} from './words.mjs';
+import {normalize,evaluate,points,plan,transcriptWord,drawWord} from './core.js';
+import {words} from './words.js';
 
 const $ = id => document.getElementById(id);
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -39,6 +39,7 @@ function startClock() {
 }
 async function stopMic() {
   request++;
+  $('mic-status').classList.remove('listening');
   const active = recognizer; recognizer = null;
   pauseClock();
   if (!active) return true;

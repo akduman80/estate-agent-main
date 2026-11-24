@@ -17,7 +17,7 @@ class HarfzadeTest extends TestCase
             ->assertOk()
             ->assertSee('HARFZADE')
             ->assertSee('Dinle, düşün, söyle, kazan!')
-            ->assertSee('/games/harfzade/game.mjs', false)
+            ->assertSee('/games/harfzade/game.js', false)
             ->assertSee('name="teams" value="3"', false)
             ->assertSee('id="mic"', false)
             ->assertDontSee('eids/start', false)
@@ -29,10 +29,10 @@ class HarfzadeTest extends TestCase
         $view = file_get_contents(resource_path('views/games/harfzade.blade.php'));
         $this->assertStringNotContainsString('<script src="https:', $view);
         $this->assertStringNotContainsString('@vite', $view);
-        foreach (['game.mjs', 'core.mjs', 'words.mjs', 'game.css', 'logo.svg'] as $asset) {
+        foreach (['game.js', 'core.js', 'words.js', 'game.css', 'logo.svg'] as $asset) {
             $this->assertFileExists(public_path('games/harfzade/'.$asset));
         }
-        $game = file_get_contents(public_path('games/harfzade/game.mjs'));
+        $game = file_get_contents(public_path('games/harfzade/game.js'));
         foreach (['MediaRecorder', 'localStorage', 'sessionStorage', 'fetch(', 'XMLHttpRequest'] as $storageOrNetwork) {
             $this->assertStringNotContainsString($storageOrNetwork, $game);
         }

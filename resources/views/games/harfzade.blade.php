@@ -7,7 +7,7 @@
   <title>HARFZADE — Dinle, düşün, söyle, kazan!</title>
   <link rel="icon" type="image/svg+xml" href="/games/harfzade/logo.svg">
   <link rel="stylesheet" href="/games/harfzade/game.css?v=1">
-  <script type="module" src="/games/harfzade/game.mjs?v=1"></script>
+  <script type="module" src="/games/harfzade/game.js?v=1"></script>
 </head>
 <body>
 <main class="app">

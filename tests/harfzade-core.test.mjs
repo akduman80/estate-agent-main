@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,evaluate,points,plan,transcriptWord,drawWord} from '../public/games/harfzade/core.mjs';
-import {words} from '../public/games/harfzade/words.mjs';
+import {normalize,evaluate,points,plan,transcriptWord,drawWord} from '../public/games/harfzade/core.js';
+import {words} from '../public/games/harfzade/words.js';
 test('Türkçe normalizasyon, ı/i ve aksanlar',()=>{assert.equal(normalize('  ılık! '),'ILIK');assert.equal(normalize('çiğdeM'),'ÇİĞDEM');assert.equal(normalize('hâlâ'),'HALA');assert.equal(normalize('i\u0307'), 'İ');});
 test('Tekrarlı harfler gerçek harf sayısını aşmaz',()=>{
   assert.deepEqual(evaluate('KAZAK','KABAK'),['correct','correct','absent','correct','correct']);
