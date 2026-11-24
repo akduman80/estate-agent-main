@@ -24,7 +24,6 @@ use App\Livewire\BlogList;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
-Route::view('/harfzade', 'games.harfzade')->name('games.harfzade');
 Route::view('/hediyelik', 'gifts.index')->name('gifts.index');
 Route::get('/anketler/aktif', [PollVoteController::class, 'active'])->name('polls.active');
 
