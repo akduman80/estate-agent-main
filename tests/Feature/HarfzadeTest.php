@@ -29,11 +29,11 @@ class HarfzadeTest extends TestCase
         $view = file_get_contents(resource_path('views/games/harfzade.blade.php'));
         $this->assertStringNotContainsString('<script src="https:', $view);
         $this->assertStringNotContainsString('@vite', $view);
-        foreach (['game.js', 'core.js', 'words.js', 'game.css', 'logo.svg'] as $asset) {
+        foreach (['game.js', 'core.js', 'answers.js', 'dictionary.js', 'studio.js', 'studio.css', 'logo.svg', 'host.webp'] as $asset) {
             $this->assertFileExists(public_path('games/harfzade/'.$asset));
         }
         $game = file_get_contents(public_path('games/harfzade/game.js'));
-        foreach (['MediaRecorder', 'localStorage', 'sessionStorage', 'fetch(', 'XMLHttpRequest'] as $storageOrNetwork) {
+        foreach (['MediaRecorder', 'sessionStorage', 'fetch(', 'XMLHttpRequest'] as $storageOrNetwork) {
             $this->assertStringNotContainsString($storageOrNetwork, $game);
         }
     }

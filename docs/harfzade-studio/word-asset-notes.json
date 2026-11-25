@@ -1,0 +1,83 @@
+{
+  "source": "https://github.com/ahmetaa/zemberek-nlp/blob/master/morphology/src/main/resources/tr/master-dictionary.dict",
+  "sourceSha256": "95b6c82a6f7e61dba51f4afedb97ac8727ba966d0556b5837434a3e09ac82711",
+  "sourceLicense": "Apache-2.0",
+  "supplement": "Individually reviewed productive forms and everyday plurals; see build-word-assets.mjs",
+  "normalization": "NFC; Turkish uppercase; Â→A Î→İ Û→U",
+  "acceptedCounts": {
+    "4": 1923,
+    "5": 4785,
+    "6": 4576,
+    "7": 4062
+  },
+  "answerCounts": {
+    "easy": {
+      "4": 153,
+      "5": 359,
+      "6": 160,
+      "7": 197
+    },
+    "normal": {
+      "4": 190,
+      "5": 446,
+      "6": 199,
+      "7": 245
+    },
+    "hard": {
+      "4": 108,
+      "5": 253,
+      "6": 113,
+      "7": 139
+    }
+  },
+  "answerTotal": 2562,
+  "removedFromOriginal": {
+    "4": [
+      "İDAM",
+      "İRİN",
+      "RAKI"
+    ],
+    "5": [
+      "AZGIN",
+      "SİPER",
+      "SÜNGÜ",
+      "TÜFEK",
+      "ZORBA",
+      "ZULÜM"
+    ],
+    "6": [
+      "BALGAM",
+      "KANSER"
+    ]
+  },
+  "rejectedEditorial": {
+    "4": [
+      "İDAM",
+      "İRİN",
+      "RAKI",
+      "ZİLİ"
+    ],
+    "5": [
+      "AZGIN",
+      "SİPER",
+      "SÜNGÜ",
+      "TÜFEK",
+      "ZORBA",
+      "ZULÜM"
+    ],
+    "6": [
+      "BALGAM",
+      "KANSER"
+    ],
+    "7": [
+      "SİNYALİ",
+      "SİSTEMİ"
+    ]
+  },
+  "limitations": [
+    "Not a complete Turkish morphology engine; some valid uncommon or inflected words may be absent.",
+    "Difficulty is editorial and uses letter-pattern heuristics; no corpus frequency claims.",
+    "Filter is editorial and may need maintenance for slang, ambiguity or context.",
+    "Lexical common meanings may coincide with person/place names (for example ORDU); proper-name-only entries and obvious branded terms are excluded."
+  ]
+}

@@ -1,0 +1,14 @@
+HARFZADE procedural stage rendering asset
+
+Runtime module: studio.js (original implementation for this project).
+Dependencies supplied by parent: ./vendor/three.module.min.js and ./host.webp.
+API: new Studio(container,{quality:'auto'|'high'|'low'}), await init(), setState({phase,teams,activeTeam,emotion,speaking,wordLength,caption,final}), boundary(), setQuality(), moveTo(container), getMetrics(), dispose().
+phase examples: setup, playing, listening, winner, finished. Teams are {name,score}. Active team is zero-based. Emotional success values: correct, success, win, happy.
+
+Geometry: raised circular stage with metallic floor and luminous inlays, original faceted wall fins, truss and physical fixtures, recessed LED screen generated in canvas, 1–3 score podiums, spotlights with restrained volumetric-beam approximation, animated geometry confetti and camera transitions. High/low frame caps 45/30 fps; reduced-motion cap 15. Pixel ratio capped at 1.5/1. Adaptive downgrade uses hardware hints and sustained low measured frame rate. WebGL failure/context loss creates a lightweight Canvas2D scene. Hidden tab/container stops animation; dispose frees rendering resources and listeners.
+
+Host: the original fictional portrait on a subdivided transparent plane, restrained breathing/head/arm sway, eye-region compression and mouth deformation. boundary() adds a brief speech kick. This is 2.5D image deformation, not a rigged 3D human or phoneme-accurate lip synchronization. Canvas2D fallback uses restrained full-image sway and approximate mouth/eye overlays. Waveforms are decorative listening indicators, not microphone amplitude analysis. Floor sheen/shadows and volumetric beams are inexpensive approximations rather than ray-traced reflection or true volumetric scattering.
+
+Verified with isolated installed Chrome browser: WebGL initialization, finite animated host vertex positions, listening waveform, low-quality switch, final confetti, hidden-container loop stop, moving/resizing the canvas, reduced-motion preference, Canvas2D fallback, and disposal. Eight checks passed; no page runtime errors. See studio-test-results.json. Test viewport 900x500; a single run measured 23 fps with 95 draw calls / 17,184 triangles, other runs approximately 35 fps. These results are software/desktop automated measurements, not physical-phone guarantees.
+
+Visual screenshots: test-studio.png, test-studio-portrait.png, test-studio-fallback.png. Test-only scripts are not runtime dependencies.

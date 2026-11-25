@@ -24,6 +24,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="{{ asset('css/harfzade-nav.css') }}?v={{ filemtime(public_path('css/harfzade-nav.css')) }}">
     @livewireStyles
     @if(request()->routeIs('home', 'gifts.index'))
         <link rel="stylesheet" href="{{ asset('css/home-welcome.css') }}?v={{ filemtime(public_path('css/home-welcome.css')) }}">
@@ -36,12 +37,12 @@
         <x-home-welcome />
     @endif
     <header class="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm">
-        <div class="mx-auto flex h-20 max-w-screen-2xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6 lg:px-8">
-            <a href="{{ route('home') }}" class="group flex shrink-0 items-center rounded bg-white" aria-label="ZYDEMLAK ana sayfa">
+        <div class="zyd-header-row mx-auto flex h-20 max-w-screen-2xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6 lg:px-8">
+            <a href="{{ route('home') }}" class="zyd-main-logo group flex shrink-0 items-center rounded bg-white" aria-label="ZYDEMLAK ana sayfa">
                 <img src="{{ $logoUrl }}" alt="ZYDEMLAK" class="h-14 w-auto max-w-36 object-contain transition duration-300 group-hover:scale-105 sm:h-16 sm:max-w-44">
             </a>
 
-            <nav class="hidden items-center gap-1 text-sm font-bold min-[1440px]:flex xl:gap-2" aria-label="Ana menü">
+            <nav class="zyd-main-nav hidden items-center gap-1 text-sm font-bold min-[1440px]:flex xl:gap-2" aria-label="Ana menü">
                 <a href="{{ route('home') }}" class="whitespace-nowrap rounded-lg px-3 py-2 transition {{ request()->routeIs('home') ? 'bg-slate-100 font-bold text-blue-950' : 'text-slate-600 hover:bg-slate-50 hover:text-orange-500' }}">Anasayfa</a>
                 <a href="{{ route('listings.index') }}" class="whitespace-nowrap rounded-lg px-3 py-2 font-bold text-slate-600 transition hover:bg-slate-50 hover:text-orange-500">Tüm İlanlar</a>
                 <a href="{{ route('blogs.index') }}" class="whitespace-nowrap rounded-lg px-3 py-2 transition {{ request()->routeIs('blogs.*') ? 'bg-slate-100 font-bold text-blue-950' : 'text-slate-600 hover:bg-slate-50 hover:text-orange-500' }}">Emlak Haberleri</a>
@@ -53,6 +54,7 @@
                 <a href="{{ route('gifts.index') }}" @if(request()->routeIs('gifts.index')) aria-current="page" @endif class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-orange-500 px-3 py-2 font-bold text-white shadow transition hover:bg-orange-600">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8a3 3 0 1 1 3-3l1 3Zm0 0h4a3 3 0 1 0-3-3l-1 3Z" /></svg> Hediye Mağazası
                 </a>
+                <x-harfzade-nav />
             </nav>
 
             <div class="header-actions flex shrink-0 items-center gap-2">
@@ -100,6 +102,7 @@
                     <span class="rounded bg-orange-400 px-1.5 py-0.5 text-[10px] font-black uppercase leading-none text-blue-950">Yeni</span>
                 </a>
                 <a href="{{ route('gifts.index') }}" @if(request()->routeIs('gifts.index')) aria-current="page" @endif class="flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-3 font-bold text-white hover:bg-orange-600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8H8a3 3 0 1 1 3-3l1 3Zm0 0h4a3 3 0 1 0-3-3l-1 3Z" /></svg> Hediye Mağazası</a>
+                <x-harfzade-nav />
                 @if($headerDocuments->isNotEmpty())
                     <button type="button" data-documents-open aria-haspopup="dialog" aria-controls="documents-panel" aria-expanded="false" class="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-left font-bold text-orange-700">Dokümanlar <span aria-hidden="true">⌄</span></button>
                 @endif

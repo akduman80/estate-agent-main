@@ -6,7 +6,24 @@ export function evaluate(guess, answer) {
   return marks;
 }
 export const points = (length, attempts, hints, final) => Math.max(50, length * 100 - (attempts - 1) * 50 - hints * 100) * (final ? 2 : 1);
-export const plan = count => [4,5,6,6].flatMap((length, round) => Array.from({length:count}, (_, team) => ({length,team,final:round===3,round:round+1})));
+export const MODES = {classic:'Klasik yarışma',family:'Aile yarışması',quick:'Hızlı oyun',practice:'Antrenman',final:'Final mücadelesi'};
+export function plan(count, mode='classic') {
+  const lengths=mode==='quick'?[4,5,7]:mode==='final'?[7]:[4,5,6,7];
+  return lengths.flatMap((length,round)=>Array.from({length:count},(_,team)=>({length,team,final:length===7,round:round+1})));
+}
+export function award({length,attempts,hints,final,remaining=0,duration=30000,streak=1,risk=false,practice=false}) {
+  const base=points(length,attempts,hints,final);
+  const time=practice?0:Math.min(50,Math.max(0,Math.floor(remaining/Math.max(1,duration)*50)));
+  const series=Math.min(200,Math.max(0,streak-1)*50);
+  const riskBonus=risk?Math.floor(base/2):0;
+  return {base,time,series,risk:riskBonus,total:base+time+series+riskBonus};
+}
+export function validateGuess(raw,length,accepted) {
+  const word=normalize(raw);
+  if(word.length!==length)return {valid:false,word,reason:`Tam ${length} harfli bir kelime gerekli.`};
+  if(!accepted.has(word))return {valid:false,word,reason:'Bu kelime yerel sözlükte bulunamadı. Tahmin hakkınız korunuyor; algılanan kelimeyi düzeltebilirsiniz.'};
+  return {valid:true,word};
+}
 export function transcriptWord(text, length) {
   const words = String(text).trim().split(/\s+/).map(normalize).filter(Boolean);
   if (words.length === 1 && words[0].length === length) return words[0];

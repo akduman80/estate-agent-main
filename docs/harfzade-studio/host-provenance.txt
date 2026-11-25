@@ -1,0 +1,10 @@
+HARFZADE original host character
+Created 25 November 2026 with the built-in image_gen tool, transparent_background=true.
+No reference image, real person's face, existing presenter, or external stock content supplied.
+No API/CLI fallback, paid service purchase, API key, or subscription used.
+Original generated file: C:/Users/İLHAN/.codex/generated_images/01a20f9e-a546-7d22-a697-d86b4dc0d7e5/exec-0ec7059c-0f1e-42cf-a1c7-cc2f25259ccc.png
+Workspace copy: output/harfzade-studio-assets/host.png
+Dimensions: 1024 x 1536. PNG alpha confirmed by decoding RGBA pixels.
+Image was visually inspected for professional fictional appearance, hands, full-body framing, brand colors, absence of logos/text.
+This is a raster character texture, not a 3D mesh or rig. It does not provide facial blendshapes, phoneme timing, or genuine lipsynchronization. Any runtime face/gesture deformation is approximate and must be described honestly.
+Final generation prompt is preserved in host-prompt.txt.
