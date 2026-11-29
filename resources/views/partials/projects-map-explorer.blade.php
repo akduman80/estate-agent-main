@@ -1,9 +1,10 @@
-<section id="projects-map-explorer" class="project-explorer mb-8" data-map-measurements aria-label="Projeler Haritası"
-    data-records="{{ json_encode($mapProjects, JSON_UNESCAPED_UNICODE) }}"
+@php($mapPicker = $mapPicker ?? false)
+<section id="{{ $mapPicker ? 'listing-map-explorer' : 'projects-map-explorer' }}" class="project-explorer mb-8" data-map-measurements aria-label="{{ $mapPicker ? 'İlan konumu haritası' : 'Projeler Haritası' }}"
+    data-records="{{ json_encode($mapProjects ?? [], JSON_UNESCAPED_UNICODE) }}"
     data-parcel-url="{{ route('projects.parcel.lookup') }}" data-regions-url="{{ route('projects.map.regions') }}"
     data-address-url="{{ route('projects.map.address') }}">
     <div class="project-explorer__header">
-        <h2>Projeler Haritası</h2>
+        <h2>{{ $mapPicker ? 'İlan konumu haritası' : 'Projeler Haritası' }}</h2>
         <button type="button" data-action="expand" aria-pressed="false">Tam ekran</button>
     </div>
     <div class="project-explorer__toolbar" aria-label="Harita araçları">
@@ -29,30 +30,30 @@
         </div>
     </div>
     <div class="project-explorer__body">
-        <div id="project-map" class="project-explorer__map" aria-label="İlan ve proje konumları"></div>
+        <div id="{{ $mapPicker ? 'listing-project-map' : 'project-map' }}" class="project-explorer__map" aria-label="İlan ve proje konumları"></div>
         <aside class="project-explorer__panel" data-panel hidden>
             <button type="button" class="project-explorer__close" data-action="close" aria-label="Harita panelini kapat">×</button>
-            <form data-address-form hidden>
+            <{{ $mapPicker ? 'div' : 'form' }} data-address-form hidden>
                 <h3>Adrese Git</h3>
-                <label for="project-address-query">İl, ilçe, mahalle/köy, sokak ve kapı numarası</label>
+                <label for="{{ $mapPicker ? 'listing-address-query' : 'project-address-query' }}">İl, ilçe, mahalle/köy, sokak ve kapı numarası</label>
                 <div class="project-explorer__search-row">
-                    <input id="project-address-query" name="q" type="search" maxlength="250" placeholder="Osmaniye Merkez Raufbey" required>
+                    <input id="{{ $mapPicker ? 'listing-address-query' : 'project-address-query' }}" name="q" type="search" maxlength="250" placeholder="Osmaniye Merkez Raufbey" @required(! $mapPicker) data-search-required>
                     <button type="button" data-action="voice" aria-label="Türkçe sesli arama">🎙</button>
-                    <button type="submit">Ara</button>
+                    <button type="{{ $mapPicker ? 'button' : 'submit' }}" data-search-submit>Ara</button>
                 </div>
                 <p class="project-explorer__hint">Adres araması OpenStreetMap Nominatim üzerinden yapılır.</p>
-            </form>
-            <form data-parcel-form hidden>
+            </{{ $mapPicker ? 'div' : 'form' }}>
+            <{{ $mapPicker ? 'div' : 'form' }} data-parcel-form hidden>
                 <h3>Ada/Parselle Git</h3>
-                <label>İl<select name="province" required><option value="">İl seçin</option></select></label>
-                <label>İlçe<select name="district" required disabled><option value="">Önce il seçin</option></select></label>
-                <label>Mahalle / Köy<select name="neighborhood" required disabled><option value="">Önce ilçe seçin</option></select></label>
+                <label>İl<select name="province" @required(! $mapPicker) data-search-required><option value="">İl seçin</option></select></label>
+                <label>İlçe<select name="district" @required(! $mapPicker) data-search-required disabled><option value="">Önce il seçin</option></select></label>
+                <label>Mahalle / Köy<select name="neighborhood" @required(! $mapPicker) data-search-required disabled><option value="">Önce ilçe seçin</option></select></label>
                 <div class="project-explorer__search-row">
-                    <label>Ada<input name="block" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
-                    <label>Parsel<input name="parcel" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
+                    <label>Ada<input name="block" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" @required(! $mapPicker) data-search-required></label>
+                    <label>Parsel<input name="parcel" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" @required(! $mapPicker) data-search-required></label>
                 </div>
-                <button type="submit">Parseli Bul</button>
-            </form>
+                <button type="{{ $mapPicker ? 'button' : 'submit' }}" data-search-submit>Parseli Bul</button>
+            </{{ $mapPicker ? 'div' : 'form' }}>
             <div data-results hidden aria-label="Adres sonuçları"></div>
             <section data-location-details hidden>
                 <h3>Seçilen konum</h3>

@@ -77,7 +77,6 @@ class ListingFormSchema
                 \Filament\Forms\Components\Section::make('Mevcut harita kaydı ve ek bilgiler')->schema([
                 \Filament\Forms\Components\Hidden::make('latitude')->rules(['nullable', 'numeric', 'between:-90,90']),
                 \Filament\Forms\Components\Hidden::make('longitude')->rules(['nullable', 'numeric', 'between:-180,180']),
-                \Filament\Forms\Components\ViewField::make('location_picker')->view('filament.forms.components.project-location-picker'),
                 \Filament\Forms\Components\RichEditor::make('mapped_address')->label('Harita adresi')->maxLength(1000),
                 \Filament\Forms\Components\Repeater::make('extra_fields')->label('Ek bilgiler')->defaultItems(0)->schema([
                     \Filament\Forms\Components\Hidden::make('_mobileKey'),

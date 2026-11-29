@@ -1,32 +1,45 @@
 <div wire:ignore x-data="{
-    map: null, marker: null, error: '', expanded: false,
+    api: null, error: '', syncing: false,
     async init() {
         try {
-            if (!window.L) {
-                if (!window.zydListingLeaflet) window.zydListingLeaflet = new Promise((resolve,reject) => {
-                    const css = document.createElement('link'); css.rel='stylesheet'; css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.append(css);
-                    const script = document.createElement('script'); script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; script.onload=resolve; script.onerror=reject; document.head.append(script);
-                });
-                await window.zydListingLeaflet;
-            }
-            this.map=L.map(this.$refs.map).setView([39,35],6);
-            const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap',maxZoom:19}).addTo(this.map);
-            tiles.on('tileerror',()=>{this.error='Harita yüklenemedi. Koordinatları yukarıdaki alanlara girebilirsiniz; form verileri korunur.'});
-            const lat=this.$wire.get('data.form_details.latitude'), lng=this.$wire.get('data.form_details.longitude');
-            if (lat!==null && lat!==undefined && lat!=='' && lng!==null && lng!==undefined && lng!=='') this.place(Number(lat),Number(lng),false);
-            this.map.on('click',e=>this.place(e.latlng.lat,e.latlng.lng));
-        } catch { this.error='Harita hizmetine ulaşılamadı. Enlem ve boylam alanlarını kullanabilirsiniz.'; }
+            const css = url => { if (!document.querySelector(`link[href=&quot;${url}&quot;]`)) { const node = document.createElement('link'); node.rel = 'stylesheet'; node.href = url; document.head.append(node); } };
+            css(@js(asset('vendor/leaflet/leaflet.css')));
+            css(@js(asset('zyd-map/projects-explorer.css').'?v='.filemtime(public_path('zyd-map/projects-explorer.css'))));
+            const script = url => new Promise((resolve, reject) => { const node = document.createElement('script'); node.src = url; node.onload = resolve; node.onerror = reject; document.head.append(node); });
+            window.zydListingExplorerAssets ??= (async () => {
+                if (!window.L) await script(@js(asset('vendor/leaflet/leaflet.js')));
+                if (!window.ZydProjectsExplorer) await script(@js(asset('zyd-map/projects-explorer.js').'?v='.filemtime(public_path('zyd-map/projects-explorer.js'))));
+            })().catch(error => { window.zydListingExplorerAssets = null; throw error; });
+            await window.zydListingExplorerAssets;
+            if (!this.$el.isConnected) return;
+            const current = key => this.$wire.get('data.form_details.' + key) ?? this.$wire.get('data.' + key);
+            this.api = window.ZydProjectsExplorer(this.$el.querySelector('.project-explorer'), {
+                initial: { latitude: current('latitude'), longitude: current('longitude') },
+                onPick: (lat, lng) => {
+                    this.syncing = true;
+                    for (const [key, value] of [['latitude', lat], ['longitude', lng]]) {
+                        const coordinate = Number(value.toFixed(7));
+                        this.$wire.set('data.form_details.' + key, coordinate, false);
+                        this.$wire.set('data.' + key, coordinate, false);
+                    }
+                    this.$nextTick(() => { this.syncing = false; });
+                },
+            });
+            this.$watch('$wire.data.form_details', () => {
+                if (this.syncing) return;
+                const lat = this.$wire.get('data.form_details.latitude');
+                const lng = this.$wire.get('data.form_details.longitude');
+                this.api?.setLocation(lat, lng);
+                for (const [key, value] of [['latitude', lat], ['longitude', lng]]) {
+                    if (value === null || value === undefined || value === '') this.$wire.set('data.' + key, null, false);
+                    else if (Number.isFinite(Number(value))) this.$wire.set('data.' + key, Number(value), false);
+                }
+            });
+        } catch { this.error = 'Harita yüklenemedi. Sayfayı yenileyin veya enlem ve boylam alanlarını kullanın. Form verileriniz korunur.'; }
     },
-    place(lat,lng,write=true) {
-        if(!this.map || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
-        if(!this.marker){this.marker=L.marker([lat,lng],{draggable:true}).addTo(this.map);this.marker.on('dragend',()=>{const p=this.marker.getLatLng();this.place(p.lat,p.lng)})}else this.marker.setLatLng([lat,lng]);
-        this.map.panTo([lat,lng]);
-        if(write){this.$wire.set('data.form_details.latitude',Number(lat.toFixed(7)),false);this.$wire.set('data.form_details.longitude',Number(lng.toFixed(7)),false)}
-    },
-    destroy(){this.map?.remove()}
-}" x-bind:style="expanded ? 'position:fixed;inset:0;z-index:9999;background:white;padding:16px;overflow:auto' : ''" x-on:keydown.escape.window="expanded=false;setTimeout(()=>map?.invalidateSize(),100)">
-    <button type="button" class="mb-2 rounded-lg border px-3 py-2 text-sm" x-on:click="expanded=!expanded;setTimeout(()=>map?.invalidateSize(),100)" x-text="expanded?'Haritayı küçült':'Haritayı büyüt'"></button>
-    <div x-ref="map" style="height:340px;width:100%;max-width:100%;z-index:0" role="region" aria-label="İlan konumu haritası"></div>
-    <p class="mt-2 text-sm">Haritaya dokunun veya işaretçiyi sürükleyin. Klavyeyle kullanım için yukarıdaki enlem/boylam alanlarını kullanın. Konumun seçtiğiniz il ve ilçeyle eşleştiğini kontrol edin.</p>
+    destroy() { this.api?.destroy(); this.api = null; },
+}">
+    @include('partials.projects-map-explorer', ['mapPicker' => true, 'mapProjects' => $mapProjects ?? \App\Services\SharedMapRecords::records()])
+    <p class="mt-2 text-sm">Haritadan, adresten veya ada/parsel aramasından konum seçin. Koordinatlar ilan formuna aktarılır. Konumun seçtiğiniz il ve ilçeyle eşleştiğini kontrol edin.</p>
     <p x-text="error" role="alert" class="mt-2 text-sm text-danger-600"></p>
 </div>

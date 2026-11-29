@@ -1,7 +1,7 @@
 (() => {
     'use strict';
-    const root = document.getElementById('projects-map-explorer');
-    if (!root) return;
+    window.ZydProjectsExplorer = (root, options = {}) => {
+    if (!root || root.zydExplorer) return root?.zydExplorer;
     const find = selector => root.querySelector(selector);
     const status = message => { find('[data-status]').textContent = message; };
     if (!window.L) {
@@ -94,7 +94,7 @@
 
 
     const records = JSON.parse(root.dataset.records || '[]');
-    const map = L.map('project-map').setView([37.074, 36.246], 12);
+    const map = L.map(find('.project-explorer__map')).setView([37.074, 36.246], 12);
     const measurement = attachMeasurement(map, root, L);
     const cleanupMeasurement = () => {
         measurement?.destroy();
@@ -104,7 +104,7 @@
     };
     const onPageHide = event => event.persisted ? measurement?.close() : cleanupMeasurement();
     const measurementObserver = new MutationObserver(() => {
-        if (!root.isConnected) cleanupMeasurement();
+        if (!root.isConnected) root.zydExplorer ? root.zydExplorer.destroy() : cleanupMeasurement();
     });
     measurementObserver.observe(document.documentElement, { childList: true, subtree: true });
     map.on('unload', cleanupMeasurement);
@@ -133,6 +133,22 @@
     const panel = find('[data-panel]');
     const addressForm = find('[data-address-form]');
     const parcelForm = find('[data-parcel-form]');
+    const controls = node => node.elements || Object.fromEntries([...node.querySelectorAll('[name]')].map(input => [input.name, input]));
+    const addressInputs = controls(addressForm);
+    const parcelInputs = controls(parcelForm);
+    for (const group of [addressForm, parcelForm]) {
+        if (group.tagName === 'FORM') continue;
+        const submit = () => {
+            const inputs = [...group.querySelectorAll('input,select')];
+            if (inputs.some(input => input.hasAttribute('data-search-required') && !input.value.trim())) {
+                status('Lütfen arama alanlarını doldurun.');
+                return;
+            }
+            if (inputs.every(input => input.reportValidity())) group.dispatchEvent(new Event('submit', { cancelable: true }));
+        };
+        group.querySelector('[data-search-submit]').addEventListener('click', submit);
+        group.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches('input')) { event.preventDefault(); event.stopPropagation(); submit(); } });
+    }
     const results = find('[data-results]');
     const locationDetails = find('[data-location-details]');
     const recordDetails = find('[data-record-details]');
@@ -143,7 +159,8 @@
     });
     const validPoint = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
     const resize = () => requestAnimationFrame(() => map.invalidateSize());
-    new ResizeObserver(resize).observe(find('#project-map'));
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(find('.project-explorer__map'));
     const setPanel = name => {
         panel.hidden = !name;
         addressForm.hidden = name !== 'address';
@@ -365,6 +382,7 @@
         if (!validPoint(lat, lon)) return;
         const request = beginRequest();
         selected = { latitude: lat, longitude: lon, perimeter: '—' };
+        options.onPick?.(lat, lon);
         doorChoices = [];
         choicesInParcel = false;
         addressLabels.clearLayers();
@@ -502,7 +520,7 @@
     addressForm.addEventListener('submit', async event => {
         event.preventDefault();
         const request = beginRequest();
-        const query = addressForm.elements.q.value.trim();
+        const query = addressInputs.q.value.trim();
         if (!query) return;
         results.replaceChildren();
         status('Adres aranıyor…');
@@ -522,14 +540,14 @@
     });
     let regionsController = null;
     const resetSelect = (name, text) => {
-        const select = parcelForm.elements[name];
+        const select = parcelInputs[name];
         select.replaceChildren(new Option(text, '')); select.disabled = true;
     };
     const loadRegions = async (level, parent = '') => {
         regionsController?.abort();
         regionsController = new AbortController();
         const signal = regionsController.signal;
-        const select = parcelForm.elements[level];
+        const select = parcelInputs[level];
         resetSelect(level, 'Yükleniyor…');
         try {
             const reply = await json(`${root.dataset.regionsUrl}?${new URLSearchParams({ level, parent })}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) });
@@ -541,20 +559,20 @@
             if (!signal.aborted) { resetSelect(level, 'Yüklenemedi'); status(error.message); }
         }
     };
-    parcelForm.elements.province.addEventListener('change', event => {
+    parcelInputs.province.addEventListener('change', event => {
         regionsController?.abort();
         resetSelect('district', 'Önce il seçin'); resetSelect('neighborhood', 'Önce ilçe seçin');
         if (event.target.value) loadRegions('district', event.target.value);
     });
-    parcelForm.elements.district.addEventListener('change', event => {
+    parcelInputs.district.addEventListener('change', event => {
         regionsController?.abort(); resetSelect('neighborhood', 'Önce ilçe seçin');
         if (event.target.value) loadRegions('neighborhood', event.target.value);
     });
     parcelForm.addEventListener('submit', async event => {
         event.preventDefault();
         const request = beginRequest();
-        const params = new URLSearchParams({ neighborhood_id: parcelForm.elements.neighborhood.value,
-            block: parcelForm.elements.block.value, parcel: parcelForm.elements.parcel.value });
+        const params = new URLSearchParams({ neighborhood_id: parcelInputs.neighborhood.value,
+            block: parcelInputs.block.value, parcel: parcelInputs.parcel.value });
         status('Parsel aranıyor…');
         try {
             const parcel = await json(`${root.dataset.parcelUrl}?${params}`, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(12000)]) });
@@ -574,10 +592,10 @@
         if (!button) return;
         const action = button.dataset.action;
         if (action === 'close') { beginRequest(); setPanel(null); }
-        if (action === 'address') { beginRequest(); setPanel('address'); addressForm.elements.q.focus(); }
+        if (action === 'address') { beginRequest(); setPanel('address'); addressInputs.q.focus(); }
         if (action === 'parcel') {
             beginRequest(); setPanel('parcel');
-            if (parcelForm.elements.province.options.length < 2) loadRegions('province');
+            if (parcelInputs.province.options.length < 2) loadRegions('province');
         }
         if (action === 'selected' && selected) { setPanel('location'); renderLocation(); }
         if (action === 'expand') {
@@ -599,7 +617,7 @@
             const recognition = new Speech();
             recognition.lang = 'tr-TR'; recognition.interimResults = false;
             let heard = false;
-            recognition.onresult = reply => { heard = true; addressForm.elements.q.value = reply.results[0][0].transcript; status('Adres yazıldı. Aramak için Ara düğmesine basın.'); };
+            recognition.onresult = reply => { heard = true; addressInputs.q.value = reply.results[0][0].transcript; status('Adres yazıldı. Aramak için Ara düğmesine basın.'); };
             recognition.onerror = () => { heard = true; status('Ses alınamadı veya mikrofon izni verilmedi. Adresi yazarak arayabilirsiniz.'); };
             recognition.onend = () => { button.disabled = false; if (!heard) status('Ses algılanmadı. Tekrar deneyin veya adresi yazın.'); };
             try { recognition.start(); button.disabled = true; status('Dinleniyor…'); }
@@ -650,5 +668,50 @@
             finally { button.disabled = false; }
         }
     });
-    root.addEventListener('keydown', event => { if (event.key === 'Escape') { beginRequest(); setPanel(null); } });
+    root.addEventListener('keydown', event => { if (event.key === 'Escape') {
+        beginRequest(); setPanel(null);
+        if (options.onPick && root.classList.contains('project-explorer--expanded')) {
+            root.classList.remove('project-explorer--expanded');
+            const button = find('[data-action="expand"]');
+            button.setAttribute('aria-pressed', 'false'); button.textContent = 'Tam ekran'; resize();
+        }
+    } });
+    let destroyed = false;
+    const setLocation = (lat, lon) => {
+        const present = value => value !== null && value !== undefined && value !== '';
+        if (!present(lat) || !present(lon) || !validPoint(Number(lat), Number(lon))) {
+            selectedMarker?.remove(); selectedMarker = null;
+            selected = null; boundary?.remove(); boundary = null;
+            find('[data-action="selected"]').hidden = true;
+            setPanel(null);
+            return;
+        }
+        lat = Number(lat); lon = Number(lon);
+        if (selectedMarker && selectedMarker.getLatLng().lat === lat && selectedMarker.getLatLng().lng === lon) return;
+        selectedMarker?.remove();
+        beginRequest(); boundary?.remove(); boundary = null;
+        selected = { latitude: lat, longitude: lon };
+        doorChoices = []; choicesInParcel = false; addressLabels.clearLayers();
+        find('[data-door-choice-label]').hidden = true;
+        find('[data-address-source]').textContent = '';
+        find('[data-action="selected"]').hidden = false;
+        renderLocation();
+        selectedMarker = L.marker([lat, lon], { icon: pin('selected', '●'), title: 'Seçilen konum', alt: 'Seçilen konum' }).addTo(map);
+        selectedMarker.on('click', () => { setPanel('location'); renderLocation(); });
+        map.setView([lat, lon], 16);
+    };
+    const destroy = () => {
+        if (destroyed) return;
+        destroyed = true;
+        beginRequest(); regionsController?.abort();
+        resizeObserver.disconnect();
+        map.remove();
+        delete root.zydExplorer;
+    };
+    root.zydExplorer = { setLocation, destroy, invalidateSize: resize };
+    if (options.initial) setLocation(options.initial.latitude, options.initial.longitude);
+    return root.zydExplorer;
+    };
+    const root = document.getElementById('projects-map-explorer');
+    if (root) window.ZydProjectsExplorer(root);
 })();
