@@ -5,6 +5,9 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
+Schedule::command('listings:lifecycle')->dailyAt('03:10')->timezone('Europe/Istanbul')
+    ->name('listing-lifecycle')->withoutOverlapping(1440);
+
 Artisan::command('mobile-drafts:key {email} {--name=Telefon} {--revoke}', function (): void {
     $user = \App\Models\User::where('email', $this->argument('email'))->firstOrFail();
     $name = (string) $this->option('name');

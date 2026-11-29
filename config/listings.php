@@ -1,6 +1,11 @@
 <?php
 
 return [
+    // ZYDEMLAK owner, verified against production on 2026-11-29.
+    'exempt_owner_ids' => [1],
+    'exempt_office_ids' => [],
+    'publication_days' => 30,
+    'renewal_grace_days' => 10,
     // Set to s3 when listing originals are stored on the configured R2/S3 disk.
     'social_disk' => env('LISTING_SOCIAL_DISK', 'public'),
     'photos' => [

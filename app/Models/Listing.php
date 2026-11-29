@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\ListingDecimalCast;
 use App\Observers\ListingMediaObserver;
 use App\Observers\ListingObserver;
+use App\Observers\ListingLifecycleObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[ObservedBy([ListingObserver::class, ListingMediaObserver::class])]
+#[ObservedBy([ListingObserver::class, ListingMediaObserver::class, ListingLifecycleObserver::class])]
 class Listing extends Model
 {
     protected $fillable = [
@@ -92,6 +93,10 @@ class Listing extends Model
             'submitted_at' => 'datetime',
             'approved_at' => 'datetime',
             'published_at' => 'datetime',
+            'expires_at' => 'datetime',
+            'expired_at' => 'datetime',
+            'renewed_at' => 'datetime',
+            'renew_count' => 'integer',
             'publication_terms_accepted_at' => 'datetime',
             'immutable_snapshot' => 'array',
             'facades' => 'array',
@@ -184,6 +189,9 @@ class Listing extends Model
         return $query
             ->where('is_active', true)
             ->where('publication_status', 'approved')
+            ->where(function (Builder $query): void {
+                $query->whereNull('listings.expires_at')->orWhere('listings.expires_at', '>', now());
+            })
             ->where(function (Builder $query): void {
                 $query->where('eids_exempt', true)
                     ->orWhere(function (Builder $query): void {

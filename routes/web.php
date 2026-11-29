@@ -1,5 +1,7 @@
 <?php
 
+require __DIR__.'/listing-lifecycle.php';
+
 use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginRedirectController;

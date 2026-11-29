@@ -10,6 +10,7 @@ use App\Models\SiteVisit;
 use App\Models\User;
 use App\Services\ListingPublicationService;
 use App\Services\ListingQuotaService;
+use App\Services\ListingLifecycleService;
 use App\Support\ListingDecimal;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -72,7 +73,8 @@ class ListingResource extends Resource
                         'approved' => 'Yayında',
                         'pending_approval' => 'Yönetici Onayında',
                         'rejected' => 'Reddedildi',
-                        'unpublished', 'closed', 'expired' => 'Yayında değil',
+                        'expired' => 'Süresi doldu',
+                        'unpublished', 'closed' => 'Yayında değil',
                         default => 'Taslak',
                     }),
                 Tables\Columns\TextColumn::make('visitor_count')
@@ -105,10 +107,36 @@ class ListingResource extends Resource
                     ->dateTime('d.m.Y H:i')
                     ->width('155px')
                     ->grow(false),
+                Tables\Columns\TextColumn::make('lifecycle_remaining')
+                    ->label('İlan süresi')
+                    ->getStateUsing(function (Listing $record): string {
+                        $service = app(ListingLifecycleService::class);
+                        if ($service->isExempt($record)) return 'Süresiz';
+                        if ($record->expired_at && $record->publication_status === 'expired') {
+                            return $service->graceDays($record).' gün içinde yenilenmezse silinecek';
+                        }
+                        if ($record->publication_status !== 'approved' || ! $record->is_active) return '—';
+                        return $record->expires_at ? 'Kalan süre: '.$service->remainingDays($record).' gün' : '—';
+                    })->wrap(),
             ])
             ->filters([])
             ->actions([
                 Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('renew')
+                        ->label(fn (Listing $record): string => $record->expired_at ? 'Tekrar Yayınla' : 'Yenile')
+                        ->icon('heroicon-o-arrow-path')
+                        ->requiresConfirmation()
+                        ->modalHeading('İlan süresi yenilensin mi?')
+                        ->modalDescription('Geçerli yayın yetkisi korunarak ilanınız bugünden itibaren 30 gün yayında kalır.')
+                        ->visible(fn (Listing $record): bool => app(ListingLifecycleService::class)->canRenew($record, auth()->user()))
+                        ->action(function (Listing $record): void {
+                            try {
+                                app(ListingLifecycleService::class)->renew($record, auth()->user());
+                                Notification::make()->success()->title('İlan 30 gün için yenilendi')->send();
+                            } catch (\Illuminate\Validation\ValidationException $error) {
+                                Notification::make()->danger()->title('İlan yenilenemedi')->body(collect($error->errors())->flatten()->implode(' '))->send();
+                            }
+                        }),
                     Tables\Actions\EditAction::make(),
                     Tables\Actions\DeleteAction::make()
                         ->label('İlanı kaldır')
