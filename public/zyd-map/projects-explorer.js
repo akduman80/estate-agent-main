@@ -197,7 +197,7 @@
             }
         });
         const coordinates = encodeURIComponent(`${selected.latitude},${selected.longitude}`);
-        find('[data-google]').href = `https://www.google.com/maps?q=${coordinates}`;
+        find('[data-google]').href = `https://www.google.com/maps/search/?api=1&query=${coordinates}`;
         find('[data-directions]').href = `https://www.google.com/maps/dir/?api=1&destination=${coordinates}&dir_action=navigate`;
     };
     const createShareCard = async () => {
@@ -418,6 +418,21 @@
         const locationText = document.createElement('p');
         locationText.textContent = record.location;
         recordDetails.append(title, locationText);
+        const coordinates = encodeURIComponent(`${Number(record.latitude)},${Number(record.longitude)}`);
+        const actions = document.createElement('div');
+        actions.className = 'project-explorer__map-actions';
+        for (const [label, href] of [
+            ["Google Maps'te aç", `https://www.google.com/maps/search/?api=1&query=${coordinates}`],
+            ['Yol tarifi al', `https://www.google.com/maps/dir/?api=1&destination=${coordinates}&dir_action=navigate`],
+        ]) {
+            const link = document.createElement('a');
+            link.textContent = label;
+            link.href = href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            actions.append(link);
+        }
+        recordDetails.append(actions);
         const safeUrl = value => {
             try { const url = new URL(value, window.location.origin); return ['http:', 'https:'].includes(url.protocol) ? url.href : null; }
             catch { return null; }

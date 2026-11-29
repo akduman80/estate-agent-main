@@ -27,6 +27,7 @@
         <style>.property-map-expanded{position:fixed;inset:0;z-index:9999;overflow:auto;background:white}.property-map-expanded [data-map-canvas], [data-map-stage]:fullscreen [data-map-canvas]{height:70vh!important}[data-map-stage]:fullscreen{overflow:auto;background:white}</style>
         <script src="{{ asset('vendor/leaflet/leaflet.js') }}" defer></script>
         <script src="{{ asset('vendor/leaflet-markercluster/leaflet.markercluster.js') }}" defer></script>
-        <script src="{{ asset('js/property-map.js') }}" defer></script>
+        <style>.property-map-card{box-sizing:border-box;flex:0 0 240px;max-width:100%}.property-map-card>a{display:block}.property-map-card__actions{display:grid;gap:8px;margin-top:10px}.property-map-card .property-map-card__actions>a{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;margin:0;padding:10px 8px;border:1px solid #bdd0e7;border-radius:9px;background:#eef4fc;color:#173b78;font-size:14px;font-weight:700;line-height:1.3;text-align:center;text-decoration:none;white-space:normal}.property-map-card .property-map-card__actions>a:last-child{background:#17234d;border-color:#17234d;color:#fff}.property-map-card a:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}</style>
+        <script src="{{ asset('js/property-map.js') }}?v={{ filemtime(public_path('js/property-map.js')) }}" defer></script>
     @endpush
 </x-layouts.modern>

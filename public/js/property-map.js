@@ -6,9 +6,17 @@
         const map=L.map(root.querySelector('[data-map-canvas]')).setView([39,35],6);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları'}).addTo(map);
         const cluster=L.markerClusterGroup({chunkedLoading:true}).addTo(map);let page=1,controller,timer;
-        const card=record=>{const el=document.createElement('a');el.href=record.url;el.className='block min-w-48 max-w-64 rounded-lg border bg-white p-3 text-blue-950';
+        const card=record=>{const card=document.createElement('article');card.className='property-map-card block min-w-48 max-w-64 rounded-lg border bg-white p-3 text-blue-950';
+            const el=document.createElement('a');el.href=record.url;
             if(record.photo){const image=document.createElement('img');image.src=record.photo;image.alt='';image.loading='lazy';image.style.cssText='width:160px;height:100px;object-fit:cover';el.append(image);}
-            const title=document.createElement('strong'),price=document.createElement('p');title.textContent=record.title;title.style.overflowWrap='anywhere';price.textContent=record.price;el.append(title,price);return el;};
+            const title=document.createElement('strong'),price=document.createElement('p');title.textContent=record.title;title.style.overflowWrap='anywhere';price.textContent=record.price;el.append(title,price);card.append(el);
+            const lat=Number(record.latitude),lon=Number(record.longitude);
+            if(record.latitude!=null&&record.longitude!=null&&Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180){
+                const coordinates=encodeURIComponent(`${lat},${lon}`),actions=document.createElement('div');actions.className='property-map-card__actions';
+                for(const [label,href] of [["Google Maps'te aç",`https://www.google.com/maps/search/?api=1&query=${coordinates}`],['Yol tarifi al',`https://www.google.com/maps/dir/?api=1&destination=${coordinates}&dir_action=navigate`]]){
+                    const link=document.createElement('a');link.textContent=label;link.href=href;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);
+                }card.append(actions);
+            }return card;};
         async function search(append=false){
             controller?.abort();controller=new AbortController();const active=controller;
             if(!append){page=1;cluster.clearLayers();cards.replaceChildren();}more.hidden=true;status.textContent='İlanlar yükleniyor…';
