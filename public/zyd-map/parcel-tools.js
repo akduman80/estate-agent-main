@@ -20,6 +20,35 @@
         let source = null, metadata = {}, key = '', parts = [], lines = [], picking = false, points = [];
         const colors = ['#15803d', '#ea580c', '#7c3aed', '#0284c7'];
         const extensions = [];
+        const section = (title, html) => {
+            const node = document.createElement('details');
+            const summary = document.createElement('summary'); summary.textContent = title; node.append(summary);
+            const content = document.createElement('div'); content.innerHTML = html; node.append(content); q('extensions').append(node); return content;
+        };
+        const valuePanel = section('Değer hesabı', `<label>Metrekare fiyatı (TL)<input type="number" min="0" max="1000000000000" step="0.01" inputmode="decimal" data-price></label><button type="button" data-average>Bölge ortalaması</button><output data-price-status></output><output data-values></output>`);
+        const price = valuePanel.querySelector('[data-price]');
+        const priceStatus = valuePanel.querySelector('[data-price-status]');
+        extensions.push(() => {
+            const amount = Number(price.value);
+            valuePanel.querySelector('[data-values]').textContent = price.value !== '' && Number.isFinite(amount) && amount >= 0 && amount <= 1e12
+                ? [['Parselin tamamı', source], ...parts.map((p, i) => [`${String.fromCharCode(65 + i)} parçası`, p])].map(([name, p]) => `${name}: ${(g.area(p) * amount).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 })}`).join('\n') : 'Tahmini değer: veri yok';
+        });
+        price.addEventListener('input', renderValues);
+        function renderValues() { extensions.forEach(fn => fn()); }
+        valuePanel.querySelector('[data-average]').addEventListener('click', async event => {
+            const snapshot = key;
+            if (!metadata.city || !metadata.district || !metadata.neighborhood) { priceStatus.textContent = 'yeterli veri yok — il, ilçe ve mahalle gerekli'; return; }
+            event.target.disabled = true; priceStatus.textContent = 'Hesaplanıyor…';
+            try {
+                const response = await fetch('/api/projeler/parsel-fiyat-ortalamasi?' + new URLSearchParams({ city: metadata.city, district: metadata.district, neighborhood: metadata.neighborhood }), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error();
+                const reply = await response.json();
+                if (snapshot !== key) return;
+                priceStatus.textContent = `${reply.message} (${reply.count} ilan)`;
+                if (reply.count >= 5 && Number.isFinite(reply.price_per_m2) && reply.price_per_m2 > 0) { price.value = reply.price_per_m2; render(); }
+            } catch { if (snapshot === key) priceStatus.textContent = 'veri yok — ortalama alınamadı'; }
+            finally { event.target.disabled = false; }
+        });
         const render = () => {
             q('results').replaceChildren();
             if (!source) return;
