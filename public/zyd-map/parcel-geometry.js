@@ -121,5 +121,27 @@
         const footprint=Math.min(buildable?area(buildable):0,area(f)*taks);
         return {footprint,total:area(f)*kaks};
     };
-    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal, frontage, setback, capacity };
+    const distanceToParcel = (f, other) => {
+        if(t.booleanIntersects(f,other))return 0;
+        const segments=[];t.segmentEach(f,s=>segments.push(s));
+        let distance=Infinity;
+        t.coordEach(other,p=>segments.forEach(s=>{distance=Math.min(distance,t.pointToLineDistance(p,s,{units:'meters'}));}));
+        if(other.geometry.type!=='Point'){
+            const otherSegments=[];t.segmentEach(other,s=>otherSegments.push(s));
+            t.coordEach(f,p=>otherSegments.forEach(s=>{distance=Math.min(distance,t.pointToLineDistance(p,s,{units:'meters'}));}));
+        }
+        return Number.isFinite(distance)?distance:null;
+    };
+    const osmFeature = record => {
+        if(Number.isFinite(record.lon)&&Number.isFinite(record.lat))return t.point([record.lon,record.lat]);
+        const paths=(record.geometry?[record.geometry]:(record.members||[]).map(m=>m.geometry)).filter(p=>p?.length>=2).map(p=>p.map(v=>[v.lon,v.lat]));
+        if(paths.length===1){
+            const ring=paths[0];
+            if(ring.length>=4&&ring[0][0]===ring.at(-1)[0]&&ring[0][1]===ring.at(-1)[1])return t.polygon([ring]);
+            return t.lineString(ring);
+        }
+        if(paths.length)return t.multiLineString(paths);
+        return null;
+    };
+    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal, frontage, setback, capacity, distanceToParcel, osmFeature };
 })();

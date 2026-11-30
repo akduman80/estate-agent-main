@@ -152,6 +152,26 @@
             }catch(e){invalidateZoning();zoningPanel.querySelector('[data-zoning-result]').textContent=e.message;}
         });
         section('Eğim ve yükseklik', '<p>Ortalama rakım: veri yok · En yüksek nokta: veri yok · En düşük nokta: veri yok · Ortalama eğim: veri yok</p><p>Open-Meteo ücretsiz erişimi ticari kullanımı kapsamıyor. Ücretli veya anahtar isteyen kaynak kullanmama tercihiniz nedeniyle bu hesap etkinleştirilmedi.</p>');
+        const nearbyPanel=section('Yakın yerlere mesafe', '<button type="button" data-nearby>Yakın yerleri bul</button><output data-nearby-results>veri yok</output><p>Parsel sınırına kuş uçuşu mesafeler. OSM kayıtları içinde, parsel çevresinde en az 5 km arama yapılır; daha uzaktaki veya OSM’de kayıtlı olmayan yerler için veri yok gösterilir.</p>');
+        const nearbyOutput=nearbyPanel.querySelector('[data-nearby-results]');
+        nearbyPanel.querySelector('[data-nearby]').addEventListener('click',async event=>{
+            const snapshot=key;event.target.disabled=true;nearbyOutput.textContent='OSM çevre verileri sorgulanıyor…';
+            try{
+                const [west,south,east,north]=t.bbox(t.buffer(source,5000,{units:'meters'}));
+                const box=`(${south},${west},${north},${east})`;
+                const records=await overpass(`(nwr[amenity~"^(school|hospital|clinic|doctors)$"]${box};nwr[healthcare~"^(hospital|clinic|doctor)$"]${box};nwr[shop~"^(supermarket|convenience)$"]${box};nwr[amenity=place_of_worship][religion=muslim]${box};way[highway~"^(motorway|trunk|primary|secondary|tertiary)(_link)?$"]${box};);`);
+                if(snapshot!==key)return;
+                const types=[['Okul',r=>r.tags?.amenity==='school'],['Hastane / sağlık ocağı',r=>['hospital','clinic','doctors'].includes(r.tags?.amenity)||['hospital','clinic','doctor'].includes(r.tags?.healthcare)],['Market',r=>['supermarket','convenience'].includes(r.tags?.shop)],['Cami',r=>r.tags?.amenity==='place_of_worship'&&r.tags?.religion==='muslim'],['Ana yol',r=>/^(motorway|trunk|primary|secondary|tertiary)(_link)?$/.test(r.tags?.highway||'')]];
+                nearbyOutput.textContent=types.map(([name,filter])=>{
+                    let best=null;
+                    for(const record of records.filter(filter)){
+                        try{const feature=g.osmFeature(record);if(!feature)continue;const distance=g.distanceToParcel(source,feature);if(distance!==null&&(!best||distance<best.distance))best={record,distance};}catch{ /* malformed OSM geometry is not an estimate */ }
+                    }
+                    return best?`${name}: ${best.record.tags?.name||'İsimsiz OSM kaydı'} · ${format(best.distance)} m`:`${name}: veri yok`;
+                }).join('\n');
+            }catch(e){if(snapshot===key)nearbyOutput.textContent=e.message;}
+            finally{event.target.disabled=false;}
+        });
         const render = () => {
             q('results').replaceChildren();
             if (!source) return;
@@ -192,7 +212,7 @@
                 const next = JSON.stringify(geometry);
                 metadata = { ...meta };
                 if (next === key) return;
-                clear(); key = next;
+                clear(); nearbyOutput.textContent='veri yok'; priceStatus.textContent=''; price.value=''; key = next;
                 try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); render(); }
                 catch { source = null; button.hidden = true; panel.hidden = true; }
             },
