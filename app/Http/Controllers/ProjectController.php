@@ -10,8 +10,12 @@ use Illuminate\Support\Facades\Storage;
 
 class ProjectController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|\Illuminate\Http\JsonResponse
     {
+        if ($request->boolean('parcel_tools_price')) {
+            return app(ParcelPriceController::class)($request);
+        }
+
         $filters = $request->validate([
             'city' => ['nullable', 'string', 'max:255'],
             'district' => ['nullable', 'string', 'max:255'],
