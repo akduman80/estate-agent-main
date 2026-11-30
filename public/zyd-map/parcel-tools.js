@@ -19,6 +19,7 @@
         const shapes = L.layerGroup().addTo(map), handles = L.layerGroup().addTo(map);
         let source = null, metadata = {}, key = '', parts = [], lines = [], picking = false, points = [];
         const colors = ['#15803d', '#ea580c', '#7c3aed', '#0284c7'];
+        const focusParcel=()=>{if(source)map.fitBounds(L.geoJSON(source).getBounds(),{padding:[45,45],maxZoom:20,animate:false});};
         const extensions = [];
         const section = (title, html) => {
             const node = document.createElement('details');
@@ -57,7 +58,7 @@
             if ([...edgeChoice.options].some(o=>o.value===previous)) edgeChoice.value=previous;
         };
         const autoSplit = equal => {
-            onStart(); picking = false; handles.clearLayers();
+            onStart(); picking = false; edgeMode=false; renderFrontage(); handles.clearLayers();
             try {
                 const direction = autoPanel.querySelector('[data-direction]').value;
                 const edge = Number(edgeChoice.value);
@@ -96,7 +97,7 @@
             if(!Array.isArray(data.elements) || data.remark) throw new Error('veri yok — OpenStreetMap sorgusu tamamlanamadı');
             return data.elements;
         };
-        roadPanel.querySelector('[data-manual-road]').addEventListener('click',()=>{onStart();picking=false;edgeMode=!edgeMode;renderFrontage();message(edgeMode?'Numaralı kenara veya kenarın yakınına dokunun.':'Kenar seçimi kapatıldı.');});
+        roadPanel.querySelector('[data-manual-road]').addEventListener('click',()=>{onStart();picking=false;edgeMode=!edgeMode;if(edgeMode)focusParcel();renderFrontage();message(edgeMode?'Numaralı kenara veya kenarın yakınına dokunun.':'Kenar seçimi kapatıldı.');});
         roadPanel.querySelector('[data-road-clear]').addEventListener('click',()=>{frontEdges.clear();autoFrontage=null;renderFrontage();});
         roadPanel.querySelector('[data-roads]').addEventListener('click',async event=>{
             const snapshot=key; event.target.disabled=true;frontageOutput.textContent='OSM yolları sorgulanıyor…';
@@ -174,6 +175,73 @@
         });
         const layerPanel=section('Katmanlar','<div class="parcel-tools__actions"><button type="button" data-pt-map="normal">Normal harita</button><button type="button" data-pt-map="satellite">Uydu görüntüsü</button></div><p>Normal: © OpenStreetMap katkıcıları · Uydu: Esri World Imagery.</p><p>İmar planı: veri yok — ücretsiz, anahtarsız ve yeniden kullanımı doğrulanmış resmî harita katmanı bulunamadı.</p>');
         layerPanel.querySelectorAll('[data-pt-map]').forEach(button=>button.addEventListener('click',()=>root.querySelector(`[data-basemap="${button.dataset.ptMap}"]`).click()));
+        const pdfPanel=section('PDF olarak gönder','<button type="button" data-pdf>PDF Oluştur</button><output data-pdf-status></output><p>Çizim, hesaplar, logo ve iletişim bilgileri tek sayfada indirilir. PDF sunucuya kaydedilmez.</p>');
+        pdfPanel.querySelector('[data-pdf]').addEventListener('click',async event=>{
+            const status=pdfPanel.querySelector('[data-pdf-status]');event.target.disabled=true;status.textContent='PDF hazırlanıyor…';
+            try{
+                if(!source||!window.PDFLib)throw new Error('PDF oluşturulamadı; sayfayı yenileyin.');
+                const canvas=document.createElement('canvas');canvas.width=1240;canvas.height=1754;
+                const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1240,1754);
+                const brand=document.getElementById('parcel-report-brand');
+                const logo=new Image();logo.crossOrigin='anonymous';
+                await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=()=>reject(new Error('Logo yüklenemedi. PDF oluşturulmadı.'));logo.src=brand.dataset.logo;});
+                const scale=Math.min(230/logo.naturalWidth,95/logo.naturalHeight);ctx.drawImage(logo,55,35,logo.naturalWidth*scale,logo.naturalHeight*scale);
+                ctx.fillStyle='#0f172a';ctx.font='bold 32px Arial';ctx.fillText('Ziyade Emlak · Parsel Raporu',330,70);
+                ctx.font='21px Arial';ctx.fillText(`zydemlak.com · ${brand.dataset.phone}`,330,107);
+                ctx.font='20px Arial';ctx.fillText(new Date().toLocaleString('tr-TR'),55,160);
+                const geometry=t.toMercator(source),box=t.bbox(geometry);
+                const factor=Math.min(1050/(box[2]-box[0]),410/(box[3]-box[1]));
+                const center=[(box[0]+box[2])/2,(box[1]+box[3])/2];
+                const xy=p=>[620+(p[0]-center[0])*factor,425-(p[1]-center[1])*factor];
+                ctx.fillStyle='#f1f5f9';ctx.fillRect(55,195,1130,470);ctx.save();ctx.beginPath();ctx.rect(55,195,1130,470);ctx.clip();
+                const shape=(feature,fill,stroke,width=3)=>{
+                    ctx.beginPath();const projected=t.toMercator(feature);
+                    t.flattenEach(projected,p=>p.geometry.coordinates.forEach(ring=>{ring.forEach((p,i)=>{const [x,y]=xy(p);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.closePath();}));
+                    ctx.fillStyle=fill;ctx.fill('evenodd');ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();
+                };
+                shape(source,'#e2e8f0','#a16207');parts.forEach((p,i)=>shape(p,colors[i]+'70',colors[i]));
+                if(buildable){
+                    const tile=document.createElement('canvas');tile.width=tile.height=12;const pen=tile.getContext('2d');pen.strokeStyle='#1d4ed8';pen.lineWidth=2;pen.beginPath();pen.moveTo(0,12);pen.lineTo(12,0);pen.stroke();shape(buildable,ctx.createPattern(tile,'repeat'),'#1d4ed8');
+                }
+                const line=(coordinates,color,width)=>{ctx.beginPath();coordinates.forEach((p,i)=>{const [x,y]=xy(t.toMercator(t.point(p)).geometry.coordinates);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();};
+                lines.forEach(l=>line(l.endpoints,'#111827',3));
+                for(const index of frontEdges)line(g.edges(source)[index].geometry.coordinates,'#dc2626',7);
+                ctx.fillStyle='#0f172a';ctx.font='bold 25px Arial';
+                parts.forEach((p,i)=>{const center=xy(t.toMercator(t.pointOnFeature(p)).geometry.coordinates);ctx.fillText(String.fromCharCode(65+i),center[0],center[1]);});
+                ctx.restore();ctx.fillStyle='#0f172a';ctx.font='bold 23px Arial';ctx.fillText('Kuzey ↑',1060,230);
+                ctx.font='19px Arial';ctx.fillText('Şematik çizim · A yeşil · B turuncu · yol cephesi kırmızı · yapı alanı taralı',55,695);
+                const content=[
+                    ...['city','district','neighborhood','block','parcel'].map((field,i)=>`${['İl','İlçe','Mahalle','Ada','Parsel'][i]}: ${metadata[field]||'veri yok'}`),
+                    `Konum: ${metadata.latitude?.toFixed(6)||'veri yok'}, ${metadata.longitude?.toFixed(6)||'veri yok'}`,
+                    ...[...q('results').children].map(n=>n.textContent),
+                    `m² fiyatı: ${price.value!==''?format(Number(price.value))+' TL':'veri yok'}`,
+                    ...valuePanel.querySelector('[data-values]').textContent.split('\n'),
+                    priceStatus.textContent,
+                    'Yol cephesi: '+frontageOutput.textContent,
+                    'İmar hesabı: '+zoningPanel.querySelector('[data-zoning-result]').textContent,
+                    'Rakım / en yüksek / en düşük / eğim: veri yok (ücretsiz ticari kaynak yok)',
+                    'Yakın yerler: '+nearbyOutput.textContent,
+                    'İmar planı katmanı: veri yok',
+                    'OSM tespitleri yaklaşık, çevre araması en az 5 km; yol eksenine 12 m yakınlık esas alınır.',
+                ].filter(Boolean).flatMap(s=>s.split('\n'));
+                let font=22,wrapped=[];
+                const wrap=()=>{
+                    ctx.font=`${font}px Arial`;wrapped=[];
+                    for(const row of content){let current='';for(const word of row.split(/\s+/)){if(ctx.measureText(current+' '+word).width>535 && current){wrapped.push(current);current=word;}else current+=(current?' ':'')+word;}if(current)wrapped.push(current);wrapped.push('');}
+                };
+                wrap();while(Math.ceil(wrapped.length/2)*(font+7)>850&&font>16){font--;wrap();}
+                const half=Math.ceil(wrapped.length/2),lineHeight=Math.min(font+7,850/half);
+                ctx.fillStyle='#0f172a';wrapped.forEach((text,i)=>ctx.fillText(text,55+(i>=half?575:0),735+(i%half)*lineHeight));
+                ctx.fillStyle='#475569';ctx.font='20px Arial';ctx.fillText('Değerler bilgi amaçlıdır, resmi ölçüm yerine geçmez',55,1660);
+                ctx.font='17px Arial';ctx.fillText('Geometri: Turf.js · Parsel: mevcut TKGM sorgusu · Çevre ve yollar: © OpenStreetMap katkıcıları',55,1695);
+                const pdfDocument=await window.PDFLib.PDFDocument.create();
+                const page=pdfDocument.addPage([595.28,841.89]);const png=await pdfDocument.embedPng(canvas.toDataURL('image/png'));page.drawImage(png,{x:0,y:0,width:595.28,height:841.89});
+                const blob=new Blob([await pdfDocument.save()],{type:'application/pdf'}),url=URL.createObjectURL(blob),download=window.document.createElement('a');
+                download.href=url;download.download=`parsel-${String(metadata.block||'ada').replace(/[^0-9a-z-]/gi,'')}-${String(metadata.parcel||'rapor').replace(/[^0-9a-z-]/gi,'')}.pdf`;download.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+                status.textContent='Tek sayfalık PDF indirildi.';
+            }catch(e){status.textContent=e.message||'PDF oluşturulamadı.';}
+            finally{event.target.disabled=false;}
+        });
         const render = () => {
             q('results').replaceChildren();
             if (!source) return;
@@ -204,7 +272,7 @@
             const marker = L.marker([coordinate[1], coordinate[0]], { draggable: true, autoPan: true, title: `Bölme ucu ${index + 1}`, alt: `Bölme ucu ${index + 1}`, icon: L.divIcon({ className: 'parcel-tools__handle', html: `${index + 1}`, iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(handles);
             marker.on('drag', () => { const p = marker.getLatLng(); points[index] = [p.lng, p.lat]; applyManual(); });
         };
-        button.addEventListener('click', () => { panel.hidden = !panel.hidden; button.setAttribute('aria-expanded', String(!panel.hidden)); map.invalidateSize(); });
+        button.addEventListener('click', () => { panel.hidden = !panel.hidden; button.setAttribute('aria-expanded', String(!panel.hidden)); map.invalidateSize(); if(!panel.hidden)focusParcel(); });
         q('close').addEventListener('click', () => { panel.hidden = true; picking = false; edgeMode=false; renderFrontage(); button.setAttribute('aria-expanded', 'false'); map.invalidateSize(); });
         q('clear').addEventListener('click', clear);
         q('split').addEventListener('click', () => { clear(); onStart(); picking = true; message('Parselin dışından başlayıp diğer tarafına uzanan iki nokta seçin.'); });
