@@ -43,11 +43,11 @@
         t.flattenEach(f, p => p.geometry.coordinates[0].slice(0, -1).forEach((a, i, ring) => result.push(t.lineString([a, ring[(i + 1) % ring.length]]))));
         return result;
     };
-    const automatic = (f, target, direction = 'ns', edge = 0) => {
+    const automatic = (f, target, direction = 'ns', edge = 0, reference = f) => {
         if (!Number.isFinite(target) || target <= 0 || target >= area(f)) throw new Error('A alanı sıfırdan büyük ve toplam alandan küçük olmalı.');
         let u = direction === 'ew' ? [1,0] : [0,1];
         if (direction === 'edge') {
-            const chosen = edges(f)[edge];
+            const chosen = edges(reference)[edge];
             if (!chosen) throw new Error('Paralel yön için kenar seçin.');
             const [a,b] = chosen.geometry.coordinates.map(p => t.toMercator(t.point(p)).geometry.coordinates);
             const len = Math.hypot(b[0]-a[0], b[1]-a[1]); u = [(b[0]-a[0])/len, (b[1]-a[1])/len];
@@ -78,7 +78,7 @@
         const target = area(f)/count, parts = [], lines = [];
         let remaining = f;
         for (let i=0;i<count-1;i++) {
-            const result = automatic(remaining,target,direction,edge);
+            const result = automatic(remaining,target,direction,edge,f);
             parts.push(result.parts[0]); remaining=result.parts[1]; lines.push(result);
         }
         parts.push(remaining);
