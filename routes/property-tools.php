@@ -14,7 +14,6 @@ Route::get('/ilan-haritasi', [PropertyMapController::class, 'index'])->name('too
 Route::get('/api/projeler/parsel-sorgula', ProjectParcelLookupController::class)->middleware('throttle:20,1')->name('projects.parcel.lookup');
 Route::get('/api/projeler/idari-bolgeler', \App\Http\Controllers\ProjectMapRegionsController::class)->middleware('throttle:30,1')->name('projects.map.regions');
 Route::get('/api/projeler/sokak-kapi', \App\Http\Controllers\ProjectMapAddressController::class)->middleware('throttle:30,1')->name('projects.map.address');
-Route::get('/api/projeler/parsel-fiyat-ortalamasi', \App\Http\Controllers\ParcelPriceController::class)->middleware('throttle:20,1')->name('projects.parcel.price');
 Route::post('/projeler/konum-aktar', \App\Http\Controllers\ProjectMapTransferController::class)->middleware(['auth', 'throttle:20,1'])->name('projects.map.transfer');
 Route::get('/ilan-haritasi/kayitlar', [PropertyMapController::class, 'records'])->middleware('throttle:60,1')->name('tools.map.records');
 Route::middleware(['auth', 'throttle:30,1'])->group(function () {

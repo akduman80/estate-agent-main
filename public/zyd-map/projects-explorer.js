@@ -96,7 +96,6 @@
     const records = JSON.parse(root.dataset.records || '[]');
     const map = L.map(find('.project-explorer__map')).setView([37.074, 36.246], 12);
     const measurement = attachMeasurement(map, root, L);
-    const parcelTools = window.ZydParcelTools?.(map, root, { onStart: () => measurement?.close() });
     const cleanupMeasurement = () => {
         measurement?.destroy();
         measurementObserver.disconnect();
@@ -372,7 +371,6 @@
             if (value !== null && value !== undefined && value !== '') selected[field] = value;
         }
         if (result.geometry) {
-            parcelTools?.setParcel(result.geometry, selected);
             try {
                 boundary?.remove();
                 boundary = L.geoJSON(result.geometry, { interactive: false, style: { color: '#db8b19', weight: 3, fillOpacity: 0.15 } });
@@ -383,7 +381,6 @@
     const selectPoint = async (lat, lon, address = null, parcel = null) => {
         if (!validPoint(lat, lon)) return;
         const request = beginRequest();
-        parcelTools?.reset();
         selected = { latitude: lat, longitude: lon, perimeter: '—' };
         options.onPick?.(lat, lon);
         doorChoices = [];
@@ -503,7 +500,6 @@
     updateCount();
     status('Konum seçmek için haritaya dokunun veya arama yapın.');
     map.on('click', event => {
-        if (parcelTools?.pick(event.latlng)) return;
         if (measurement?.pick(event.latlng)) return;
         selectPoint(event.latlng.lat, event.latlng.lng);
     });
@@ -711,7 +707,6 @@
         destroyed = true;
         beginRequest(); regionsController?.abort();
         resizeObserver.disconnect();
-        parcelTools?.destroy();
         map.remove();
         delete root.zydExplorer;
     };
