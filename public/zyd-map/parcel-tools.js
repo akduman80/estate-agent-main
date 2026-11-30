@@ -90,12 +90,20 @@
             frontageOutput.textContent=rows.length ? rows.map(r=>`Kenar ${r.index+1}: ${format(r.length)} m`).join('\n')+`\nToplam yol cephesi: ${format(rows.reduce((n,r)=>n+r.length,0))} m (${autoFrontage?'OSM yaklaşık':'elle işaretlendi'})` : 'veri yok';
         };
         const toggleFront = i => { autoFrontage=null; if(frontEdges.has(i)) frontEdges.delete(i); else frontEdges.add(i); renderFrontage(); };
+        const osmCache = new Map();
         const overpass = async query => {
-            const response = await fetch('https://overpass-api.de/api/interpreter?'+new URLSearchParams({data:'[out:json][timeout:20];'+query+'out body geom;'}),{signal:AbortSignal.timeout(25000)});
-            if(!response.ok) throw new Error('veri yok — OpenStreetMap servisine ulaşılamadı');
-            const data=await response.json();
-            if(!Array.isArray(data.elements) || data.remark) throw new Error('veri yok — OpenStreetMap sorgusu tamamlanamadı');
-            return data.elements;
+            if(osmCache.has(query))return osmCache.get(query);
+            try {
+                const response = await fetch('https://overpass.private.coffee/api/interpreter',{
+                    method:'POST',body:new URLSearchParams({data:'[out:json][timeout:20];'+query+'out body geom;'}),signal:AbortSignal.timeout(25000)
+                });
+                if(!response.ok) throw new Error();
+                const data=await response.json();
+                if(!Array.isArray(data.elements) || data.remark) throw new Error();
+                if(osmCache.size>=10)osmCache.delete(osmCache.keys().next().value);
+                osmCache.set(query,data.elements);
+                return data.elements;
+            }catch { throw new Error('veri yok — OpenStreetMap servisi yanıt vermedi. Biraz sonra tekrar deneyin.'); }
         };
         roadPanel.querySelector('[data-manual-road]').addEventListener('click',()=>{onStart();picking=false;edgeMode=!edgeMode;if(edgeMode)focusParcel();renderFrontage();message(edgeMode?'Numaralı kenara veya kenarın yakınına dokunun.':'Kenar seçimi kapatıldı.');});
         roadPanel.querySelector('[data-road-clear]').addEventListener('click',()=>{frontEdges.clear();autoFrontage=null;renderFrontage();});

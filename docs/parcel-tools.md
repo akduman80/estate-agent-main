@@ -71,3 +71,11 @@ ve gerçek rota listesi başlangıçla birebir eşleşti (61cb14cf). Bu nedenle 
 rota eklenmedi; fiyat sorgusu mevcut Projeler kontrolcüsünde yalnız
 `GET /projeler?parcel_tools_price=1&city=...&district=...&neighborhood=...`
 isteğine JSON döndürür. İkinci yayında mevcut rota önbelleği korunur.
+
+Canlı kontrolde ana sayfa, ilanlar, iki ilan detayı, giriş formu ve Projeler
+HTTP 200/hatasız açıldı. Gerçek 3022/2 parselinde 300 m² bölme ve PDF geçti.
+Ana Overpass sunucusu yanıt vermediği için ticari projelerde kullanıma da açık
+ücretsiz/anahtarsız Private.coffee Overpass sunucusuna geçildi. Sorgular POST
+ile gönderilir; oturumda son 10 sonuç tekrar sorgulamayı azaltmak için saklanır.
+Hata/zaman aşımında Türkçe "veri yok" gösterilir.
+Kaynak: https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances.
