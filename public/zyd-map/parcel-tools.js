@@ -109,6 +109,48 @@
             }catch(e){if(snapshot===key)frontageOutput.textContent=e.message;}
             finally{event.target.disabled=false;}
         });
+        let buildable=null, zoningText='veri yok';
+        const zoningLayer=L.layerGroup().addTo(map);
+        const zoningPanel=section('İmar çekme mesafeleri',`<label>Ön bahçe (m)<input data-front-distance type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label><label>Yan bahçe (m)<input data-side-distance type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label><label>Arka bahçe (m)<input data-rear-distance type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label><label>Ön kenar<select data-front-edge></select></label><label>Arka kenar<select data-rear-edge></select></label><label>TAKS<input data-taks type="number" min="0" max="1" step="0.01" inputmode="decimal"></label><label>KAKS<input data-kaks type="number" min="0" max="20" step="0.01" inputmode="decimal"></label><button type="button" data-zoning>Yapılaşabilir alanı hesapla</button><output data-zoning-result>veri yok</output><p>Ön ve arka kenarı, otomatik bölmedeki kenar numaralarına göre seçin. Resmî imar durumu sorgulanmaz; girilen mesafelerin geometrik taslağı gösterilir. TAKS/KAKS brüt parsel alanına uygulanır; taban alanı çekmelerle sınırlanır.</p>`);
+        const populateZoningEdges=()=>{
+            for(const name of ['front','rear']){
+                const select=zoningPanel.querySelector(`[data-${name}-edge]`);select.replaceChildren(new Option('Kenar seçin',''));
+                g.edges(source).forEach((edge,i)=>select.append(new Option(`Kenar ${i+1}`,String(i))));
+            }
+        };
+        const invalidateZoning=()=>{buildable=null;zoningLayer.clearLayers();zoningText='veri yok — hesaplamayı yenileyin';zoningPanel.querySelector('[data-zoning-result]').textContent=zoningText;};
+        zoningPanel.addEventListener('input',invalidateZoning);
+        zoningPanel.addEventListener('change',invalidateZoning);
+        zoningPanel.querySelector('[data-zoning]').addEventListener('click',()=>{
+            try{
+                const names=['front-distance','side-distance','rear-distance'];
+                const values=names.map(name=>zoningPanel.querySelector(`[data-${name}]`).value);
+                const front=zoningPanel.querySelector('[data-front-edge]').value,rear=zoningPanel.querySelector('[data-rear-edge]').value;
+                if(values.some(v=>v==='')||front===''||rear==='')throw new Error('Üç mesafeyi ve ön/arka kenarları girin.');
+                buildable=g.setback(source,Number(front),Number(rear),values.map(Number));zoningLayer.clearLayers();
+                if(buildable){
+                    const layer=L.geoJSON(buildable,{interactive:false,style:{color:'#1d4ed8',fillOpacity:0.5,weight:2}}).addTo(zoningLayer);
+                    layer.eachLayer(part=>{
+                        const element=part.getElement();if(!element)return;
+                        const svg=element.ownerSVGElement,ns='http://www.w3.org/2000/svg';
+                        let defs=svg.querySelector('defs');if(!defs){defs=document.createElementNS(ns,'defs');svg.prepend(defs);}
+                        if(!defs.querySelector('#parcel-hatch')){
+                            const pattern=document.createElementNS(ns,'pattern');pattern.id='parcel-hatch';pattern.setAttribute('width','8');pattern.setAttribute('height','8');pattern.setAttribute('patternUnits','userSpaceOnUse');
+                            const path=document.createElementNS(ns,'path');path.setAttribute('d','M-2,2 L2,-2 M0,8 L8,0 M6,10 L10,6');path.setAttribute('stroke','#1d4ed8');path.setAttribute('stroke-width','2');pattern.append(path);defs.append(pattern);
+                        }
+                        element.setAttribute('fill','url(#parcel-hatch)');
+                    });
+                }
+                zoningText=`Yapılaşabilir alan: ${format(buildable?g.area(buildable):0)} m²`;
+                const taks=zoningPanel.querySelector('[data-taks]').value,kaks=zoningPanel.querySelector('[data-kaks]').value;
+                if(taks!==''&&kaks!==''){
+                    const result=g.capacity(source,buildable,Number(taks),Number(kaks));
+                    zoningText+=`\nTAKS: ${format(Number(taks))} · KAKS: ${format(Number(kaks))}\nTaban alanı: ${format(result.footprint)} m²\nToplam inşaat alanı (KAKS): ${format(result.total)} m²`;
+                }else zoningText+='\nTaban/toplam inşaat alanı: veri yok — TAKS ve KAKS girin';
+                zoningText+=`\nÖn / yan / arka çekme: ${values.join(' / ')} m · ön kenar ${Number(front)+1}, arka kenar ${Number(rear)+1}`;
+                zoningPanel.querySelector('[data-zoning-result]').textContent=zoningText;
+            }catch(e){invalidateZoning();zoningPanel.querySelector('[data-zoning-result]').textContent=e.message;}
+        });
         const render = () => {
             q('results').replaceChildren();
             if (!source) return;
@@ -128,7 +170,7 @@
             lines.forEach(line => L.polyline(line.endpoints.map(p => [p[1], p[0]]), { interactive: false, color: '#111827', dashArray: '8 5', weight: 3 }).addTo(shapes));
             render();
         };
-        const clear = () => { picking = false; edgeMode=false; frontEdges.clear(); autoFrontage=null; edgeLayer.clearLayers(); frontageOutput.textContent='veri yok'; points = []; parts = []; lines = []; shapes.clearLayers(); handles.clearLayers(); render(); message('Parsel eski haline getirildi.'); };
+        const clear = () => { invalidateZoning(); picking = false; edgeMode=false; frontEdges.clear(); autoFrontage=null; edgeLayer.clearLayers(); frontageOutput.textContent='veri yok'; points = []; parts = []; lines = []; shapes.clearLayers(); handles.clearLayers(); render(); message('Parsel eski haline getirildi.'); };
         const applyManual = () => {
             try {
                 const result = g.cut(source, points); parts = result.parts; lines = [result]; draw(); message('A yeşil, B turuncu. Uçları sürükleyerek çizgiyi değiştirebilirsiniz.');
@@ -140,17 +182,17 @@
             marker.on('drag', () => { const p = marker.getLatLng(); points[index] = [p.lng, p.lat]; applyManual(); });
         };
         button.addEventListener('click', () => { panel.hidden = !panel.hidden; button.setAttribute('aria-expanded', String(!panel.hidden)); map.invalidateSize(); });
-        q('close').addEventListener('click', () => { panel.hidden = true; picking = false; button.setAttribute('aria-expanded', 'false'); map.invalidateSize(); });
+        q('close').addEventListener('click', () => { panel.hidden = true; picking = false; edgeMode=false; renderFrontage(); button.setAttribute('aria-expanded', 'false'); map.invalidateSize(); });
         q('clear').addEventListener('click', clear);
         q('split').addEventListener('click', () => { clear(); onStart(); picking = true; message('Parselin dışından başlayıp diğer tarafına uzanan iki nokta seçin.'); });
-        root.querySelector('[data-measure-toggle]')?.addEventListener('click', () => { picking = false; });
+        root.querySelector('[data-measure-toggle]')?.addEventListener('click', () => { picking = false; edgeMode=false; renderFrontage(); });
         const api = {
             setParcel(geometry, meta) {
                 const next = JSON.stringify(geometry);
                 metadata = { ...meta };
                 if (next === key) return;
                 clear(); key = next;
-                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); render(); }
+                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); render(); }
                 catch { source = null; button.hidden = true; panel.hidden = true; }
             },
             reset() { source = null; metadata = {}; key = ''; clear(); panel.hidden = true; button.hidden = true; },
@@ -168,7 +210,7 @@
                 else message('İkinci noktayı parselin karşı tarafında seçin.');
                 return true;
             },
-            destroy() { shapes.remove(); handles.remove(); edgeLayer.remove(); panel.remove(); button.remove(); },
+            destroy() { shapes.remove(); handles.remove(); edgeLayer.remove(); zoningLayer.remove(); panel.remove(); button.remove(); },
         };
         return api;
     };

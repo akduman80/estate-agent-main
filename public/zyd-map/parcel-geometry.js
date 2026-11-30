@@ -101,5 +101,25 @@
         }
         return {index,length:matching/steps*length};
     }).filter(row=>row.length>0.5);
-    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal, frontage };
+    const setback = (f, front, rear, distances) => {
+        const boundary=edges(f);
+        if (!boundary[front] || !boundary[rear] || front===rear) throw new Error('Farklı ön ve arka kenar seçin.');
+        if (distances.some(n=>!Number.isFinite(n)||n<0||n>1000)) throw new Error('Çekme mesafeleri 0–1000 metre olmalı.');
+        let result=t.clone(f);
+        boundary.forEach((edge,i)=>{
+            const distance=i===front?distances[0]:i===rear?distances[2]:distances[1];
+            if(distance>0 && result) result=t.difference(t.featureCollection([result,t.buffer(edge,distance,{units:'meters',steps:16})]));
+        });
+        // Hole boundaries are also excluded by the side setback.
+        t.flattenEach(f,p=>p.geometry.coordinates.slice(1).forEach(ring=>{
+            if(result && distances[1]>0) result=t.difference(t.featureCollection([result,t.buffer(t.lineString(ring),distances[1],{units:'meters',steps:16})]));
+        }));
+        return result;
+    };
+    const capacity = (f, buildable, taks, kaks) => {
+        if (![taks,kaks].every(n=>Number.isFinite(n)&&n>=0) || taks>1 || kaks>20) throw new Error('TAKS 0–1, KAKS 0–20 aralığında olmalı.');
+        const footprint=Math.min(buildable?area(buildable):0,area(f)*taks);
+        return {footprint,total:area(f)*kaks};
+    };
+    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal, frontage, setback, capacity };
 })();
