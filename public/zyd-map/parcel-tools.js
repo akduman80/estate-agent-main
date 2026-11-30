@@ -172,6 +172,8 @@
             }catch(e){if(snapshot===key)nearbyOutput.textContent=e.message;}
             finally{event.target.disabled=false;}
         });
+        const layerPanel=section('Katmanlar','<div class="parcel-tools__actions"><button type="button" data-pt-map="normal">Normal harita</button><button type="button" data-pt-map="satellite">Uydu görüntüsü</button></div><p>Normal: © OpenStreetMap katkıcıları · Uydu: Esri World Imagery.</p><p>İmar planı: veri yok — ücretsiz, anahtarsız ve yeniden kullanımı doğrulanmış resmî harita katmanı bulunamadı.</p>');
+        layerPanel.querySelectorAll('[data-pt-map]').forEach(button=>button.addEventListener('click',()=>root.querySelector(`[data-basemap="${button.dataset.ptMap}"]`).click()));
         const render = () => {
             q('results').replaceChildren();
             if (!source) return;

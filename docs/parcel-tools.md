@@ -14,3 +14,12 @@ eklenmedi, rakım/eğim için sayı uydurulmadı. Panelde "veri yok" gösteriliy
 
 Kaynaklar: https://open-meteo.com/en/pricing ve
 https://open-meteo.com/en/docs/elevation-api (30 Kasım 2026 kontrolü).
+
+## Katmanlar
+
+Aşama 8 mevcut OSM normal harita / Esri World Imagery geçişini korur ve
+Parsel Araçları içinden de aynı kontrollere erişim verir. Google Maps altlığı
+eklenmedi. ÇŞİDB e-Plan ve Osmaniye Belediyesi kaynakları incelendi; ücretsiz,
+anahtarsız ve üçüncü taraf uygulamada yeniden kullanımı doğrulanmış resmî WMS/WMTS
+imar katmanı bulunamadı. İmar alt katmanı atlandı; panelde veri yok yazıyor.
+Kaynak: https://cbs.csb.gov.tr/e-plan-otomasyon-sistemleri-i-102080.
