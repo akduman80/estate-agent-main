@@ -51,6 +51,10 @@
     </main>
 
     @push('head')
+        <link rel="stylesheet" href="{{ asset('zyd-map/parcel-tools.css') }}?v={{ filemtime(public_path('zyd-map/parcel-tools.css')) }}">
+        <script src="{{ asset('vendor/turf/turf.min.js') }}" defer></script>
+        <script src="{{ asset('zyd-map/parcel-geometry.js') }}?v={{ filemtime(public_path('zyd-map/parcel-geometry.js')) }}" defer></script>
+        <script src="{{ asset('zyd-map/parcel-tools.js') }}?v={{ filemtime(public_path('zyd-map/parcel-tools.js')) }}" defer></script>
         <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
         <link rel="stylesheet" href="{{ asset('zyd-map/projects-explorer.css') }}?v={{ filemtime(public_path('zyd-map/projects-explorer.css')) }}">
         <script src="{{ asset('vendor/leaflet/leaflet.js') }}" defer></script>

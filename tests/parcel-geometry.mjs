@@ -1,0 +1,16 @@
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const context = vm.createContext({ console });
+for (const file of ['public/vendor/turf/turf.min.js', 'public/zyd-map/parcel-geometry.js']) vm.runInContext(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), context);
+const g = context.ZydParcelGeometry;
+const parcel = g.polygon({ type: 'Polygon', coordinates: [[[36,37],[36.001,37],[36.001,37.001],[36,37.001],[36,37]]] });
+const result = g.cut(parcel, [[35.999,37.0005],[36.002,37.0005]]);
+assert.equal(result.parts.length, 2);
+assert.ok(Math.abs(result.parts.reduce((n,p)=> n + g.area(p), 0) - g.area(parcel)) < 0.1);
+assert.ok(result.cutLength > 80 && result.cutLength < 100);
+assert.ok(g.perimeter(result.parts[0]) > 280);
+assert.throws(()=>g.cut(parcel, [[36.0002,37.0005],[36.0008,37.0005]]), /tamamen kesmeli/);
+assert.throws(()=>g.cut(parcel, [[35.99,37.01],[36.01,37.01]]), /tamamen kesmeli/);
+assert.throws(()=>g.cut(parcel, [[36,37],[36,37]]), /farklı/);
+console.log('PASS: manual cut, area conservation, perimeter, cut length, invalid and internal lines');
