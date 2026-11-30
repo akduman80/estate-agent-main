@@ -151,6 +151,7 @@
                 zoningPanel.querySelector('[data-zoning-result]').textContent=zoningText;
             }catch(e){invalidateZoning();zoningPanel.querySelector('[data-zoning-result]').textContent=e.message;}
         });
+        section('Eğim ve yükseklik', '<p>Ortalama rakım: veri yok · En yüksek nokta: veri yok · En düşük nokta: veri yok · Ortalama eğim: veri yok</p><p>Open-Meteo ücretsiz erişimi ticari kullanımı kapsamıyor. Ücretli veya anahtar isteyen kaynak kullanmama tercihiniz nedeniyle bu hesap etkinleştirilmedi.</p>');
         const render = () => {
             q('results').replaceChildren();
             if (!source) return;
