@@ -14,3 +14,16 @@ assert.throws(()=>g.cut(parcel, [[36.0002,37.0005],[36.0008,37.0005]]), /tamamen
 assert.throws(()=>g.cut(parcel, [[35.99,37.01],[36.01,37.01]]), /tamamen kesmeli/);
 assert.throws(()=>g.cut(parcel, [[36,37],[36,37]]), /farklı/);
 console.log('PASS: manual cut, area conservation, perimeter, cut length, invalid and internal lines');
+for (const direction of ['ns','ew','edge']) {
+    const result = g.automatic(parcel,300,direction,1);
+    assert.ok(Math.abs(g.area(result.parts[0])-300)<1, direction);
+    for (const n of [2,3,4]) {
+        const result = g.equal(parcel,n,direction,1);
+        assert.equal(result.parts.length,n);
+        assert.ok(result.parts.every(p=>Math.abs(g.area(p)-g.area(parcel)/n)<1));
+        assert.ok(Math.abs(result.parts.reduce((s,p)=>s+g.area(p),0)-g.area(parcel))<0.2);
+    }
+}
+assert.throws(()=>g.automatic(parcel,0), /sıfırdan/);
+assert.throws(()=>g.automatic(parcel,g.area(parcel)+1), /toplam/);
+console.log('PASS: three automatic directions, 300 m² target, 2/3/4 equal shares, ±1 m² and invalid targets');

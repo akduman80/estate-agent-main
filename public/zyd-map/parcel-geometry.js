@@ -38,5 +38,52 @@
         if (points.length === 2) cutLength = t.distance(points[0], points[1], { units: 'meters' });
         return { parts, endpoints, cutLength };
     };
-    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut };
+    const edges = f => {
+        const result = [];
+        t.flattenEach(f, p => p.geometry.coordinates[0].slice(0, -1).forEach((a, i, ring) => result.push(t.lineString([a, ring[(i + 1) % ring.length]]))));
+        return result;
+    };
+    const automatic = (f, target, direction = 'ns', edge = 0) => {
+        if (!Number.isFinite(target) || target <= 0 || target >= area(f)) throw new Error('A alanı sıfırdan büyük ve toplam alandan küçük olmalı.');
+        let u = direction === 'ew' ? [1,0] : [0,1];
+        if (direction === 'edge') {
+            const chosen = edges(f)[edge];
+            if (!chosen) throw new Error('Paralel yön için kenar seçin.');
+            const [a,b] = chosen.geometry.coordinates.map(p => t.toMercator(t.point(p)).geometry.coordinates);
+            const len = Math.hypot(b[0]-a[0], b[1]-a[1]); u = [(b[0]-a[0])/len, (b[1]-a[1])/len];
+        }
+        const n = [-u[1], u[0]], projected = t.toMercator(f), values = [];
+        t.coordEach(projected, p => values.push([p[0]*n[0]+p[1]*n[1], p[0]*u[0]+p[1]*u[1]]));
+        let lo = Math.min(...values.map(v=>v[0])), hi = Math.max(...values.map(v=>v[0]));
+        const midU = (Math.min(...values.map(v=>v[1]))+Math.max(...values.map(v=>v[1])))/2;
+        const span = Math.max(hi-lo, Math.max(...values.map(v=>v[1]))-Math.min(...values.map(v=>v[1])), 10)*4;
+        let lastError = 'Bu yönde iki tek parça üretilemedi. Başka yön seçin.';
+        for (let i=0; i<75; i++) {
+            const at = (lo+hi)/2;
+            const ends = [-span,span].map(d => t.toWgs84(t.point([n[0]*at+u[0]*(midU+d), n[1]*at+u[1]*(midU+d)])).geometry.coordinates);
+            const a = t.toMercator(t.point(ends[0])).geometry.coordinates;
+            const p = (x,y) => [a[0]+u[0]*x+n[0]*y,a[1]+u[1]*x+n[1]*y];
+            const mask = t.polygon([[p(-span,0),p(span*3,0),p(span*3,span*3),p(-span,span*3),p(-span,0)]]);
+            const half = t.intersect(t.featureCollection([projected,mask]));
+            const actual = half ? area(t.toWgs84(half)) : 0;
+            if (Math.abs(actual-target) <= 0.2) {
+                try { return cut(f, ends, false); } catch (e) { lastError=e.message; }
+            }
+            if (actual > target) lo = at; else hi = at;
+        }
+        throw new Error(lastError);
+    };
+    const equal = (f, count, direction = 'ns', edge = 0) => {
+        if (![2,3,4].includes(count)) throw new Error('2, 3 veya 4 parça seçin.');
+        const target = area(f)/count, parts = [], lines = [];
+        let remaining = f;
+        for (let i=0;i<count-1;i++) {
+            const result = automatic(remaining,target,direction,edge);
+            parts.push(result.parts[0]); remaining=result.parts[1]; lines.push(result);
+        }
+        parts.push(remaining);
+        if (parts.some(p=>Math.abs(area(p)-target)>1)) throw new Error('±1 m² doğruluğu sağlanamadı.');
+        return { parts, lines };
+    };
+    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal };
 })();

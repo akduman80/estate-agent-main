@@ -49,6 +49,26 @@
             } catch { if (snapshot === key) priceStatus.textContent = 'veri yok — ortalama alınamadı'; }
             finally { event.target.disabled = false; }
         });
+        const autoPanel = section('Otomatik bölme', `<label>A parçası (m²)<input type="number" min="0.01" step="0.01" inputmode="decimal" data-target></label><label>Bölme yönü<select data-direction><option value="ns">Kuzey-güney</option><option value="ew">Doğu-batı</option><option value="edge">Seçilen kenara paralel</option></select></label><label>Paralel kenar<select data-edge></select></label><div class="parcel-tools__actions"><button type="button" data-auto>Alanı böl</button><label>Eşit parça sayısı<select data-equal-count><option>2</option><option>3</option><option>4</option></select></label><button type="button" data-equal>Eşit parçalara böl</button></div><p>Çizginin yönü seçilir. A alanı ±1 m² doğrulukla hesaplanır. Karmaşık parsellerde başka yön gerekebilir.</p>`);
+        const edgeChoice = autoPanel.querySelector('[data-edge]');
+        const populateEdges = () => {
+            const previous = edgeChoice.value; edgeChoice.replaceChildren();
+            if (source) g.edges(source).forEach((edge,i) => { const option = document.createElement('option'); option.value=i; option.textContent=`Kenar ${i+1} (${format(t.length(edge,{units:'meters'}))} m)`; edgeChoice.append(option); });
+            if ([...edgeChoice.options].some(o=>o.value===previous)) edgeChoice.value=previous;
+        };
+        const autoSplit = equal => {
+            onStart(); picking = false; handles.clearLayers();
+            try {
+                const direction = autoPanel.querySelector('[data-direction]').value;
+                const edge = Number(edgeChoice.value);
+                let result;
+                if (equal) result = g.equal(source, Number(autoPanel.querySelector('[data-equal-count]').value), direction, edge);
+                else { const cut = g.automatic(source,Number(autoPanel.querySelector('[data-target]').value),direction,edge); result={parts:cut.parts,lines:[cut]}; }
+                parts=result.parts; lines=result.lines; draw(); message('Otomatik bölme tamamlandı. Alan hassasiyeti ±1 m².');
+            } catch(e) { message(e.message); }
+        };
+        autoPanel.querySelector('[data-auto]').addEventListener('click',()=>autoSplit(false));
+        autoPanel.querySelector('[data-equal]').addEventListener('click',()=>autoSplit(true));
         const render = () => {
             q('results').replaceChildren();
             if (!source) return;
@@ -90,7 +110,7 @@
                 metadata = { ...meta };
                 if (next === key) return;
                 clear(); key = next;
-                try { source = g.polygon(geometry); button.hidden = false; render(); }
+                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); render(); }
                 catch { source = null; button.hidden = true; panel.hidden = true; }
             },
             reset() { source = null; metadata = {}; key = ''; clear(); panel.hidden = true; button.hidden = true; },
