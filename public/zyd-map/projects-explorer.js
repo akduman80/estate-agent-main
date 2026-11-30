@@ -680,14 +680,16 @@
     const setLocation = (lat, lon) => {
         const present = value => value !== null && value !== undefined && value !== '';
         if (!present(lat) || !present(lon) || !validPoint(Number(lat), Number(lon))) {
+            beginRequest(); addressLabels.clearLayers();
             selectedMarker?.remove(); selectedMarker = null;
             selected = null; boundary?.remove(); boundary = null;
             find('[data-action="selected"]').hidden = true;
             setPanel(null);
+            status('Konum seçmek için haritaya dokunun veya arama yapın.');
             return;
         }
         lat = Number(lat); lon = Number(lon);
-        if (selectedMarker && selectedMarker.getLatLng().lat === lat && selectedMarker.getLatLng().lng === lon) return;
+        if (selectedMarker && Math.abs(selectedMarker.getLatLng().lat - lat) < 1e-7 && Math.abs(selectedMarker.getLatLng().lng - lon) < 1e-7) return;
         selectedMarker?.remove();
         beginRequest(); boundary?.remove(); boundary = null;
         selected = { latitude: lat, longitude: lon };
