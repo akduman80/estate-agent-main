@@ -69,6 +69,46 @@
         };
         autoPanel.querySelector('[data-auto]').addEventListener('click',()=>autoSplit(false));
         autoPanel.querySelector('[data-equal]').addEventListener('click',()=>autoSplit(true));
+        let edgeMode = false, frontEdges = new Set(), autoFrontage = null;
+        const edgeLayer = L.layerGroup().addTo(map);
+        const roadPanel = section('Yol cephesi', `<div class="parcel-tools__actions"><button type="button" data-roads>OSM yollarını bul</button><button type="button" data-manual-road>Kenar seç / yol cephesi işaretle</button><button type="button" data-road-clear>İşaretleri temizle</button></div><output data-frontage>veri yok</output><p>OSM tespiti yol eksenine 12 m yakınlık ve yön uyumuna dayanır; yaklaşık değerdir. Eksik yol verisinde kenarı elle işaretleyin. Numaralı kenara dokunarak seçimi açıp kapatın.</p>`);
+        const frontageOutput = roadPanel.querySelector('[data-frontage]');
+        const renderFrontage = () => {
+            edgeLayer.clearLayers();
+            if (!source) return;
+            const edges = g.edges(source);
+            for (const [i,edge] of edges.entries()) {
+                if (frontEdges.has(i)) L.geoJSON(edge,{interactive:false,style:{color:'#dc2626',weight:7}}).addTo(edgeLayer);
+                if (edgeMode) {
+                    const point=t.along(edge,t.length(edge)/2);
+                    const mark = L.marker([point.geometry.coordinates[1],point.geometry.coordinates[0]],{title:`Kenar ${i+1}: yol cephesi seç`,icon:L.divIcon({className:'parcel-tools__edge',html:String(i+1),iconSize:[32,32],iconAnchor:[16,16]})}).addTo(edgeLayer);
+                    mark.on('click',()=>toggleFront(i));
+                }
+            }
+            const rows=[...frontEdges].map(i=>({index:i,length:autoFrontage?.find(r=>r.index===i)?.length ?? t.length(edges[i],{units:'meters'})}));
+            frontageOutput.textContent=rows.length ? rows.map(r=>`Kenar ${r.index+1}: ${format(r.length)} m`).join('\n')+`\nToplam yol cephesi: ${format(rows.reduce((n,r)=>n+r.length,0))} m (${autoFrontage?'OSM yaklaşık':'elle işaretlendi'})` : 'veri yok';
+        };
+        const toggleFront = i => { autoFrontage=null; if(frontEdges.has(i)) frontEdges.delete(i); else frontEdges.add(i); renderFrontage(); };
+        const overpass = async query => {
+            const response = await fetch('https://overpass-api.de/api/interpreter?'+new URLSearchParams({data:'[out:json][timeout:20];'+query+'out body geom;'}),{signal:AbortSignal.timeout(25000)});
+            if(!response.ok) throw new Error('veri yok — OpenStreetMap servisine ulaşılamadı');
+            const data=await response.json();
+            if(!Array.isArray(data.elements) || data.remark) throw new Error('veri yok — OpenStreetMap sorgusu tamamlanamadı');
+            return data.elements;
+        };
+        roadPanel.querySelector('[data-manual-road]').addEventListener('click',()=>{onStart();picking=false;edgeMode=!edgeMode;renderFrontage();message(edgeMode?'Numaralı kenara veya kenarın yakınına dokunun.':'Kenar seçimi kapatıldı.');});
+        roadPanel.querySelector('[data-road-clear]').addEventListener('click',()=>{frontEdges.clear();autoFrontage=null;renderFrontage();});
+        roadPanel.querySelector('[data-roads]').addEventListener('click',async event=>{
+            const snapshot=key; event.target.disabled=true;frontageOutput.textContent='OSM yolları sorgulanıyor…';
+            try {
+                const bounds=t.bbox(t.buffer(source,80,{units:'meters'}));
+                const records=await overpass(`way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|track|road)(_link)?$"](${bounds[1]},${bounds[0]},${bounds[3]},${bounds[2]});`);
+                if(snapshot!==key)return;
+                const roads=records.filter(r=>r.geometry?.length>=2).map(r=>t.lineString(r.geometry.map(p=>[p.lon,p.lat])));
+                autoFrontage=g.frontage(source,roads);frontEdges=new Set(autoFrontage.map(r=>r.index));renderFrontage();
+            }catch(e){if(snapshot===key)frontageOutput.textContent=e.message;}
+            finally{event.target.disabled=false;}
+        });
         const render = () => {
             q('results').replaceChildren();
             if (!source) return;
@@ -88,7 +128,7 @@
             lines.forEach(line => L.polyline(line.endpoints.map(p => [p[1], p[0]]), { interactive: false, color: '#111827', dashArray: '8 5', weight: 3 }).addTo(shapes));
             render();
         };
-        const clear = () => { picking = false; points = []; parts = []; lines = []; shapes.clearLayers(); handles.clearLayers(); render(); message('Parsel eski haline getirildi.'); };
+        const clear = () => { picking = false; edgeMode=false; frontEdges.clear(); autoFrontage=null; edgeLayer.clearLayers(); frontageOutput.textContent='veri yok'; points = []; parts = []; lines = []; shapes.clearLayers(); handles.clearLayers(); render(); message('Parsel eski haline getirildi.'); };
         const applyManual = () => {
             try {
                 const result = g.cut(source, points); parts = result.parts; lines = [result]; draw(); message('A yeşil, B turuncu. Uçları sürükleyerek çizgiyi değiştirebilirsiniz.');
@@ -115,13 +155,20 @@
             },
             reset() { source = null; metadata = {}; key = ''; clear(); panel.hidden = true; button.hidden = true; },
             pick(latlng) {
+                if (edgeMode && source) {
+                    const point=t.point([latlng.lng,latlng.lat]);
+                    const nearest=g.edges(source).map((edge,index)=>({index,distance:t.pointToLineDistance(point,edge,{units:'meters'})})).sort((a,b)=>a.distance-b.distance)[0];
+                    const pixels=map.distance(latlng,map.containerPointToLatLng(map.latLngToContainerPoint(latlng).add([24,0])));
+                    if(nearest.distance<=pixels)toggleFront(nearest.index); else message('Yol cephesi için kenara daha yakın dokunun.');
+                    return true;
+                }
                 if (!picking) return false;
                 points.push([latlng.lng, latlng.lat]); addHandle(points.at(-1));
                 if (points.length === 2) { picking = false; applyManual(); }
                 else message('İkinci noktayı parselin karşı tarafında seçin.');
                 return true;
             },
-            destroy() { shapes.remove(); handles.remove(); panel.remove(); button.remove(); },
+            destroy() { shapes.remove(); handles.remove(); edgeLayer.remove(); panel.remove(); button.remove(); },
         };
         return api;
     };

@@ -27,3 +27,9 @@ for (const direction of ['ns','ew','edge']) {
 assert.throws(()=>g.automatic(parcel,0), /sıfırdan/);
 assert.throws(()=>g.automatic(parcel,g.area(parcel)+1), /toplam/);
 console.log('PASS: three automatic directions, 300 m² target, 2/3/4 equal shares, ±1 m² and invalid targets');
+const road=context.turf.lineString([[35.999,36.99995],[36.002,36.99995]]);
+const frontage=g.frontage(parcel,[road]);
+assert.equal(frontage.length,1); assert.equal(frontage[0].index,0);
+assert.ok(frontage[0].length>80 && frontage[0].length<100);
+assert.equal(g.frontage(parcel,[]).length,0);
+console.log('PASS: road frontage parallel edge detection and missing road data');

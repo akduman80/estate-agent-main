@@ -85,5 +85,21 @@
         if (parts.some(p=>Math.abs(area(p)-target)>1)) throw new Error('±1 m² doğruluğu sağlanamadı.');
         return { parts, lines };
     };
-    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal };
+    const frontage = (f, roads) => edges(f).map((edge,index) => {
+        const length = t.length(edge,{units:'meters'}), steps = Math.min(500,Math.max(4,Math.ceil(length/2)));
+        const bearing = t.bearing(...edge.geometry.coordinates);
+        let matching = 0;
+        for (let i=0;i<steps;i++) {
+            const sample = t.along(edge,length*(i+0.5)/steps,{units:'meters'});
+            if (roads.some(road => {
+                const near = t.nearestPointOnLine(road,sample,{units:'meters'});
+                if (near.properties.dist>12) return false;
+                const coords=road.geometry.coordinates, idx=Math.min(near.properties.index,coords.length-2);
+                const angle=Math.abs(((t.bearing(coords[idx],coords[idx+1])-bearing)%180+180)%180);
+                return Math.min(angle,180-angle)<=30;
+            })) matching++;
+        }
+        return {index,length:matching/steps*length};
+    }).filter(row=>row.length>0.5);
+    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal, frontage };
 })();
