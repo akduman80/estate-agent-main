@@ -99,20 +99,12 @@
             frontageOutput.textContent=rows.length ? rows.map(r=>`Kenar ${r.index+1}: ${format(r.length)} m`).join('\n')+`\nToplam yol cephesi: ${format(rows.reduce((n,r)=>n+r.length,0))} m (${autoFrontage?'OSM yaklaşık':'elle işaretlendi'})` : 'veri yok';
         };
         const toggleFront = i => { autoFrontage=null; if(frontEdges.has(i)) frontEdges.delete(i); else frontEdges.add(i); renderFrontage(); render(); };
-        const osmCache = new Map();
-        const overpass = async query => {
-            if(osmCache.has(query))return osmCache.get(query);
+        const overpass = async (kind,bounds) => {
+            const [west,south,east,north]=bounds;
             try {
-                const response = await fetch('https://overpass.private.coffee/api/interpreter',{
-                    method:'POST',body:new URLSearchParams({data:'[out:json][timeout:20];'+query+'out body geom;'}),signal:AbortSignal.timeout(25000)
-                });
-                if(!response.ok) throw new Error();
-                const data=await response.json();
-                if(!Array.isArray(data.elements) || data.remark) throw new Error();
-                if(osmCache.size>=10)osmCache.delete(osmCache.keys().next().value);
-                osmCache.set(query,data.elements);
-                return data.elements;
-            }catch { throw new Error('veri yok — OpenStreetMap servisi yanıt vermedi. Biraz sonra tekrar deneyin.'); }
+                const response=await fetch('/projeler?'+new URLSearchParams({parcel_tools_osm:'1',kind,west,south,east,north}),{signal:AbortSignal.timeout(28000),headers:{Accept:'application/json'}});
+                if(!response.ok)throw new Error();const data=await response.json();if(!Array.isArray(data.elements))throw new Error();return data.elements;
+            }catch{throw new Error('veri yok — OpenStreetMap servisi yanıt vermedi. Biraz sonra tekrar deneyin.');}
         };
         roadPanel.querySelector('[data-manual-road]').addEventListener('click',()=>{onStart();picking=false;edgeMode=!edgeMode;if(edgeMode)focusParcel();renderFrontage();message(edgeMode?'Numaralı kenara veya kenarın yakınına dokunun.':'Kenar seçimi kapatıldı.');});
         roadPanel.querySelector('[data-road-clear]').addEventListener('click',()=>{frontEdges.clear();autoFrontage=null;renderFrontage();render();});
@@ -120,7 +112,7 @@
             const snapshot=key; event.target.disabled=true;frontageOutput.textContent='OSM yolları sorgulanıyor…';
             try {
                 const bounds=t.bbox(t.buffer(source,80,{units:'meters'}));
-                const records=await overpass(`way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|track|road)(_link)?$"](${bounds[1]},${bounds[0]},${bounds[3]},${bounds[2]});`);
+                const records=await overpass('roads',bounds);
                 if(snapshot!==key)return;
                 const roads=records.filter(r=>r.geometry?.length>=2).map(r=>t.lineString(r.geometry.map(p=>[p.lon,p.lat])));
                 autoFrontage=g.frontage(source,roads);frontEdges=new Set(autoFrontage.map(r=>r.index));renderFrontage();render();
@@ -177,7 +169,7 @@
             try{
                 const [west,south,east,north]=t.bbox(t.buffer(source,5000,{units:'meters'}));
                 const box=`(${south},${west},${north},${east})`;
-                const records=await overpass(`(nwr[amenity~"^(school|hospital|clinic|doctors)$"]${box};nwr[healthcare~"^(hospital|clinic|doctor)$"]${box};nwr[shop~"^(supermarket|convenience)$"]${box};nwr[amenity=place_of_worship][religion=muslim]${box};way[highway~"^(motorway|trunk|primary|secondary|tertiary)(_link)?$"]${box};);`);
+                const records=await overpass('nearby',[west,south,east,north]);
                 if(snapshot!==key)return;
                 const types=[['Okul',r=>r.tags?.amenity==='school'],['Hastane / sağlık ocağı',r=>['hospital','clinic','doctors'].includes(r.tags?.amenity)||['hospital','clinic','doctor'].includes(r.tags?.healthcare)],['Market',r=>['supermarket','convenience'].includes(r.tags?.shop)],['Cami',r=>r.tags?.amenity==='place_of_worship'&&r.tags?.religion==='muslim'],['Ana yol',r=>/^(motorway|trunk|primary|secondary|tertiary)(_link)?$/.test(r.tags?.highway||'')]];
                 nearbyOutput.textContent=types.map(([name,filter])=>{
