@@ -28,7 +28,7 @@
             const summary = document.createElement('summary'); summary.textContent = title; node.append(summary);
             const content = document.createElement('div'); content.innerHTML = html; node.append(content); q('extensions').append(node); return content;
         };
-        const valuePanel = section('Değer hesabı', `<label>Metrekare fiyatı (TL)<input type="number" min="0" max="1000000000000" step="0.01" inputmode="decimal" data-price></label><button type="button" data-average>Bölge ortalaması</button><output data-price-status></output><output data-values></output>`);
+        const valuePanel = section('Değer hesabı', `<label>Metrekare fiyatı (TL)<input type="number" min="0" max="1000000000000" step="0.01" inputmode="decimal" data-price></label><label>Taşınmaz türü<select data-price-category><option>Arsa</option><option>Tarla</option></select></label><button type="button" data-average>Bölge ortalaması</button><output data-price-status></output><output data-values></output>`);
         const price = valuePanel.querySelector('[data-price]');
         const priceStatus = valuePanel.querySelector('[data-price-status]');
         extensions.push(() => {
@@ -43,12 +43,12 @@
             if (!metadata.city || !metadata.district || !metadata.neighborhood) { priceStatus.textContent = 'yeterli veri yok — il, ilçe ve mahalle gerekli'; return; }
             event.target.disabled = true; priceStatus.textContent = 'Hesaplanıyor…';
             try {
-                const response = await fetch('/projeler?' + new URLSearchParams({ parcel_tools_price: '1', city: metadata.city, district: metadata.district, neighborhood: metadata.neighborhood }), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
+                const response = await fetch('/projeler?' + new URLSearchParams({ parcel_tools_price: '1', city: metadata.city, district: metadata.district, neighborhood: metadata.neighborhood,category:valuePanel.querySelector('[data-price-category]').value }), { signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' } });
                 if (!response.ok) throw new Error();
                 const reply = await response.json();
                 if (snapshot !== key) return;
                 priceStatus.textContent = `${reply.message} (${reply.count} ilan)`;
-                if (reply.count >= 5 && Number.isFinite(reply.price_per_m2) && reply.price_per_m2 > 0) { price.value = reply.price_per_m2; render(); }
+                if ((reply.count >= 5 || reply.source==='region') && Number.isFinite(reply.price_per_m2) && reply.price_per_m2 > 0) { price.value = reply.price_per_m2; render(); }
             } catch { if (snapshot === key) priceStatus.textContent = 'veri yok — ortalama alınamadı'; }
             finally { event.target.disabled = false; }
         });
@@ -310,7 +310,7 @@
                 metadata = { ...meta };
                 if (next === key) return;
                 clear(); elevationText='veri yok';elevationPanel.querySelector('output').textContent=elevationText; nearbyOutput.textContent='veri yok'; priceStatus.textContent=''; price.value=''; key = next;
-                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); render(); loadElevation(); }
+                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); valuePanel.querySelector('[data-price-category]').value=/tarla/i.test(metadata.quality||'')?'Tarla':'Arsa'; render(); loadElevation(); }
                 catch { source = null; button.hidden = true; panel.hidden = true; }
             },
             reset() { source = null; metadata = {}; key = ''; clear(); panel.hidden = true; button.hidden = true; },

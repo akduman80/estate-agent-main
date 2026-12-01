@@ -28,6 +28,9 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            ->navigationItems([
+                \Filament\Navigation\NavigationItem::make('Bölge m² Fiyatları')->url('/projeler?parcel_admin=prices')->icon('heroicon-o-currency-dollar')->group('Yönetim')->visible(fn () => \App\Support\ParcelToolAccess::admin()),
+            ])
             ->darkMode()
             ->navigation(fn (\Filament\Navigation\NavigationBuilder $builder) => AdminNavigation::build($builder))
             ->renderHook(

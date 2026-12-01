@@ -12,6 +12,10 @@ class ProjectController extends Controller
 {
     public function index(Request $request): View|\Illuminate\Http\JsonResponse
     {
+        if ($request->query('parcel_admin') === 'prices') {
+            \App\Support\ParcelToolAccess::authorize();
+            return view('projects.parcel-admin');
+        }
         if ($request->boolean('parcel_tools_elevation')) {
             return app(ParcelElevationController::class)($request);
         }
