@@ -51,3 +51,30 @@ assert.ok(g.distanceToParcel(parcel,nearby)>80 && g.distanceToParcel(parcel,near
 assert.equal(g.distanceToParcel(parcel,context.turf.lineString([[35.99,37.0005],[36.01,37.0005]])),0);
 assert.equal(g.osmFeature({tags:{amenity:'school'}}),null);
 console.log('PASS: OSM geometries, parcel boundary distances, intersections and absent coordinates');
+// Exact 100 m² fixture (not production data): requested 50 + 5 × 10 scenario.
+const small=context.turf.transformScale(parcel,Math.sqrt(100/g.area(parcel)));
+assert.ok(Math.abs(g.area(small)-100)<0.001);
+for(const direction of ['ns','ew','edge']) {
+    for(const start of [0,1,2,3]) {
+        const mixed=g.mixed(small,[50],'area',10,direction,0,start);
+        assert.equal(mixed.parts.length,6);
+        assert.ok(Math.abs(g.area(mixed.parts[0])-50)<1);
+        assert.ok(mixed.parts.slice(1).every(p=>Math.abs(g.area(p)-10)<1));
+        assert.ok(Math.abs(mixed.parts.reduce((sum,p)=>sum+g.area(p),0)-100)<0.01);
+    }
+    for(const n of [2,5,17,50]) {
+        const result=g.equal(small,n,direction,0);
+        assert.equal(result.parts.length,n);
+        assert.ok(result.parts.every(p=>Math.abs(g.area(p)-100/n)<1));
+    }
+}
+assert.throws(()=>g.mixed(small,[101],'area',10),/Toplam alan parselden büyük/);
+assert.throws(()=>g.equal(small,51),/50/);
+assert.throws(()=>g.equal(small,2.5),/tam sayı/);
+const rest=g.mixed(small,[51],'area',10);assert.equal(rest.remainder,true);assert.equal(rest.parts.length,6);assert.ok(Math.abs(g.area(rest.parts.at(-1))-9)<0.01);
+const byCount=g.mixed(small,[20,30],'count',5);assert.equal(byCount.parts.length,7);
+const fromSouth=g.mixed(small,[50],'count',1,'ew',0,0),fromNorth=g.mixed(small,[50],'count',1,'ew',0,2);
+assert.ok(context.turf.centroid(fromSouth.parts[0]).geometry.coordinates[1]<context.turf.centroid(fromNorth.parts[0]).geometry.coordinates[1]);
+assert.equal(g.partFrontage(fromSouth.parts[0],small,[]),null);
+assert.ok(g.partFrontage(fromSouth.parts[0],small,[0])>0);
+console.log('PASS: 100 = 50 + 5×10, 2–50 equal pieces, mixed count, remainder, start edge, directions, frontage and over-allocation');

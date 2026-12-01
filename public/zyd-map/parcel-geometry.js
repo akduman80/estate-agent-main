@@ -43,7 +43,7 @@
         t.flattenEach(f, p => p.geometry.coordinates[0].slice(0, -1).forEach((a, i, ring) => result.push(t.lineString([a, ring[(i + 1) % ring.length]]))));
         return result;
     };
-    const automatic = (f, target, direction = 'ns', edge = 0, reference = f) => {
+    const automatic = (f, target, direction = 'ns', edge = 0, reference = f, startEdge = null) => {
         if (!Number.isFinite(target) || target <= 0 || target >= area(f)) throw new Error('A alanı sıfırdan büyük ve toplam alandan küçük olmalı.');
         let u = direction === 'ew' ? [1,0] : [0,1];
         if (direction === 'edge') {
@@ -51,6 +51,13 @@
             if (!chosen) throw new Error('Paralel yön için kenar seçin.');
             const [a,b] = chosen.geometry.coordinates.map(p => t.toMercator(t.point(p)).geometry.coordinates);
             const len = Math.hypot(b[0]-a[0], b[1]-a[1]); u = [(b[0]-a[0])/len, (b[1]-a[1])/len];
+        }
+        if (startEdge !== null) {
+            const chosen = edges(reference)[startEdge];
+            if (!chosen) throw new Error('Başlangıç kenarı seçin.');
+            const mid = t.toMercator(t.along(chosen, t.length(chosen)/2)).geometry.coordinates;
+            const center = t.toMercator(t.centroid(reference)).geometry.coordinates;
+            if ((mid[0]-center[0])*(-u[1])+(mid[1]-center[1])*u[0] < 0) u = u.map(v => -v);
         }
         const n = [-u[1], u[0]], projected = t.toMercator(f), values = [];
         t.coordEach(projected, p => values.push([p[0]*n[0]+p[1]*n[1], p[0]*u[0]+p[1]*u[1]]));
@@ -66,24 +73,68 @@
             const mask = t.polygon([[p(-span,0),p(span*3,0),p(span*3,span*3),p(-span,span*3),p(-span,0)]]);
             const half = t.intersect(t.featureCollection([projected,mask]));
             const actual = half ? area(t.toWgs84(half)) : 0;
-            if (Math.abs(actual-target) <= 0.2) {
+            if (Math.abs(actual-target) <= 0.002) {
                 try { return cut(f, ends, false); } catch (e) { lastError=e.message; }
             }
             if (actual > target) lo = at; else hi = at;
         }
         throw new Error(lastError);
     };
-    const equal = (f, count, direction = 'ns', edge = 0) => {
-        if (![2,3,4].includes(count)) throw new Error('2, 3 veya 4 parça seçin.');
+    const equal = (f, count, direction = 'ns', edge = 0, startEdge = null) => {
+        if (!Number.isInteger(count) || count < 2 || count > 50) throw new Error('2 ile 50 arasında tam sayı girin.');
         const target = area(f)/count, parts = [], lines = [];
         let remaining = f;
         for (let i=0;i<count-1;i++) {
-            const result = automatic(remaining,target,direction,edge,f);
+            const result = automatic(remaining,target,direction,edge,f,startEdge);
             parts.push(result.parts[0]); remaining=result.parts[1]; lines.push(result);
         }
         parts.push(remaining);
         if (parts.some(p=>Math.abs(area(p)-target)>1)) throw new Error('±1 m² doğruluğu sağlanamadı.');
         return { parts, lines };
+    };
+    const mixed = (f, fixed, mode, value, direction = 'ns', edge = 0, startEdge = null) => {
+        if (!Array.isArray(fixed) || fixed.some(v=>!Number.isFinite(v)||v<=0)) throw new Error('Sabit alanlar sıfırdan büyük olmalı.');
+        const total=area(f), sum=fixed.reduce((n,v)=>n+v,0);
+        if (sum>total+0.005) throw new Error('Toplam alan parselden büyük');
+        const targets=[...fixed]; let rest=Math.max(0,total-sum), remainder=false;
+        if (rest>0.005) {
+            if (mode==='count') {
+                if (!Number.isInteger(value)||value<1||value>50) throw new Error('Kalan parça sayısı 1–50 arasında tam sayı olmalı.');
+                targets.push(...Array(value).fill(rest/value));
+            } else if (mode==='area') {
+                if (!Number.isFinite(value)||value<=0) throw new Error('Kalan parça alanı sıfırdan büyük olmalı.');
+                const count=Math.floor((rest+0.005)/value);
+                if (count>500) throw new Error('En fazla 500 parça hesaplanabilir. Daha büyük parça alanı girin.');
+                targets.push(...Array(count).fill(value)); rest-=count*value;
+                if (rest>0.005) { targets.push(rest); remainder=true; }
+            } else throw new Error('Kalan alan yöntemini seçin.');
+        }
+        if (!targets.length||targets.length>500) throw new Error('1–500 parça hesaplanabilir.');
+        const parts=[],lines=[]; let remaining=f;
+        for (const target of targets.slice(0,-1)) {
+            const result=automatic(remaining,target,direction,edge,f,startEdge);
+            parts.push(result.parts[0]); lines.push(result); remaining=result.parts[1];
+        }
+        parts.push(remaining);
+        if(parts.some((p,i)=>Math.abs(area(p)-targets[i])>1)) throw new Error('±1 m² doğruluğu sağlanamadı.');
+        return {parts,lines,remainder};
+    };
+    const partFrontage = (part, reference, indexes) => {
+        if (!indexes.length) return null;
+        const segments=edges(t.toMercator(part));
+        return indexes.reduce((sum,i)=>{
+            const edge=edges(reference)[i], [a,b]=t.toMercator(edge).geometry.coordinates;
+            const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),intervals=[];
+            for(const segment of segments){
+                const coords=segment.geometry.coordinates;
+                if(coords.some(p=>Math.abs((p[0]-a[0])*dy-(p[1]-a[1])*dx)/len>0.02))continue;
+                const at=coords.map(p=>((p[0]-a[0])*dx+(p[1]-a[1])*dy)/len);
+                const lo=Math.max(0,Math.min(...at)),hi=Math.min(len,Math.max(...at));if(hi>lo)intervals.push([lo,hi]);
+            }
+            intervals.sort((a,b)=>a[0]-b[0]);let length=0,end=0;
+            for(const [lo,hi] of intervals){length+=Math.max(0,hi-Math.max(lo,end));end=Math.max(end,hi);}
+            return sum+length/len*t.length(edge,{units:'meters'});
+        },0);
     };
     const frontage = (f, roads) => edges(f).map((edge,index) => {
         const length = t.length(edge,{units:'meters'}), steps = Math.min(500,Math.max(4,Math.ceil(length/2)));
@@ -143,5 +194,5 @@
         if(paths.length)return t.multiLineString(paths);
         return null;
     };
-    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal, frontage, setback, capacity, distanceToParcel, osmFeature };
+    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal, mixed, partFrontage, frontage, setback, capacity, distanceToParcel, osmFeature };
 })();

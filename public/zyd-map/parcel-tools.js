@@ -18,7 +18,9 @@
         const message = s => { q('status').textContent = s; };
         const shapes = L.layerGroup().addTo(map), handles = L.layerGroup().addTo(map);
         let source = null, metadata = {}, key = '', parts = [], lines = [], picking = false, points = [];
-        const colors = ['#15803d', '#ea580c', '#7c3aed', '#0284c7'];
+        const colors = Array.from({length:500},(_,i)=>i<4?['#15803d','#ea580c','#7c3aed','#0284c7'][i]:'#'+[0,1,2].map(j=>Math.round(128+100*Math.cos((i*137.508+j*120)*Math.PI/180)).toString(16).padStart(2,'0')).join(''));
+        let remainderPart=false;
+        const partName=i=>'P'+(i+1)+(remainderPart&&i===parts.length-1?' (artık parça)':'');
         const focusParcel=()=>{if(source)map.fitBounds(L.geoJSON(source).getBounds(),{padding:[45,45],maxZoom:20,animate:false});};
         const extensions = [];
         const section = (title, html) => {
@@ -32,7 +34,7 @@
         extensions.push(() => {
             const amount = Number(price.value);
             valuePanel.querySelector('[data-values]').textContent = price.value !== '' && Number.isFinite(amount) && amount >= 0 && amount <= 1e12
-                ? [['Parselin tamamı', source], ...parts.map((p, i) => [`${String.fromCharCode(65 + i)} parçası`, p])].map(([name, p]) => `${name}: ${(g.area(p) * amount).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 })}`).join('\n') : 'Tahmini değer: veri yok';
+                ? [['Parselin tamamı', source], ...parts.map((p, i) => [partName(i), p])].map(([name, p]) => `${name}: ${(g.area(p) * amount).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 })}`).join('\n') : 'Tahmini değer: veri yok';
         });
         price.addEventListener('input', renderValues);
         function renderValues() { extensions.forEach(fn => fn()); }
@@ -50,26 +52,33 @@
             } catch { if (snapshot === key) priceStatus.textContent = 'veri yok — ortalama alınamadı'; }
             finally { event.target.disabled = false; }
         });
-        const autoPanel = section('Otomatik bölme', `<label>A parçası (m²)<input type="number" min="0.01" step="0.01" inputmode="decimal" data-target></label><label>Bölme yönü<select data-direction><option value="ns">Kuzey-güney</option><option value="ew">Doğu-batı</option><option value="edge">Seçilen kenara paralel</option></select></label><label>Paralel kenar<select data-edge></select></label><div class="parcel-tools__actions"><button type="button" data-auto>Alanı böl</button><label>Eşit parça sayısı<select data-equal-count><option>2</option><option>3</option><option>4</option></select></label><button type="button" data-equal>Eşit parçalara böl</button></div><p>Çizginin yönü seçilir. A alanı ±1 m² doğrulukla hesaplanır. Karmaşık parsellerde başka yön gerekebilir.</p>`);
+        const autoPanel = section('Otomatik bölme', `<label>A parçası (m²)<input type="number" min="0.01" step="0.01" inputmode="decimal" data-target></label><label>Bölme yönü<select data-direction><option value="ns">Kuzey-güney</option><option value="ew">Doğu-batı</option><option value="edge">Seçilen kenara paralel</option></select></label><label>Paralel kenar<select data-edge></select></label><div class="parcel-tools__actions"><button type="button" data-auto>Alanı böl</button><label>Eşit parça sayısı<input data-equal-count type="number" min="2" max="50" step="1" value="2" inputmode="numeric"></label><button type="button" data-equal>Eşit parçalara böl</button></div><label>Başlangıç kenarı<select data-start-edge></select></label><p>Sabit parçalar seçilen kenarın bulunduğu taraftan başlar. Kenar kesim yönüne paralelse bu kenardan başlayın; dikse aynı taraftaki uç kullanılır.</p><h4>Karma bölme</h4><div data-fixed-rows></div><button type="button" data-add-fixed>Sabit parça ekle</button><label>Kalan alan<select data-remainder-mode><option value="count">Kalanı N eşit parçaya böl</option><option value="area">Kalanı X m²'lik parçalara böl</option></select></label><label>N / X değeri<input data-remainder-value type="number" min="0.01" step="0.01" value="2"></label><button type="button" data-mixed>Karma bölmeyi uygula</button><p>Çizginin yönü seçilir. A alanı ±1 m² doğrulukla hesaplanır. Karmaşık parsellerde başka yön gerekebilir.</p>`);
         const edgeChoice = autoPanel.querySelector('[data-edge]');
         const populateEdges = () => {
             const previous = edgeChoice.value; edgeChoice.replaceChildren();
             if (source) g.edges(source).forEach((edge,i) => { const option = document.createElement('option'); option.value=i; option.textContent=`Kenar ${i+1} (${format(t.length(edge,{units:'meters'}))} m)`; edgeChoice.append(option); });
+            const start=autoPanel.querySelector('[data-start-edge]');const old=start.value;start.replaceChildren(...[...edgeChoice.options].map(o=>o.cloneNode(true)));if([...start.options].some(o=>o.value===old))start.value=old;
             if ([...edgeChoice.options].some(o=>o.value===previous)) edgeChoice.value=previous;
         };
+        autoPanel.querySelector('[data-add-fixed]').addEventListener('click',()=>{
+            const row=document.createElement('div');row.className='parcel-tools__fixed';row.innerHTML='<label>1 parça (m²)<input type="number" min="0.01" step="0.01" data-fixed-area inputmode="decimal"></label><button type="button">Satırı kaldır</button>';row.querySelector('button').onclick=()=>row.remove();autoPanel.querySelector('[data-fixed-rows]').append(row);
+        });
         const autoSplit = equal => {
             onStart(); picking = false; edgeMode=false; renderFrontage(); handles.clearLayers();
             try {
                 const direction = autoPanel.querySelector('[data-direction]').value;
                 const edge = Number(edgeChoice.value);
                 let result;
-                if (equal) result = g.equal(source, Number(autoPanel.querySelector('[data-equal-count]').value), direction, edge);
-                else { const cut = g.automatic(source,Number(autoPanel.querySelector('[data-target]').value),direction,edge); result={parts:cut.parts,lines:[cut]}; }
-                parts=result.parts; lines=result.lines; draw(); message('Otomatik bölme tamamlandı. Alan hassasiyeti ±1 m².');
+                const start=Number(autoPanel.querySelector('[data-start-edge]').value);
+                if (equal==='mixed') result=g.mixed(source,[...autoPanel.querySelectorAll('[data-fixed-area]')].map(n=>Number(n.value)),autoPanel.querySelector('[data-remainder-mode]').value,Number(autoPanel.querySelector('[data-remainder-value]').value),direction,edge,start);
+                else if (equal) result = g.equal(source, Number(autoPanel.querySelector('[data-equal-count]').value), direction, edge,start);
+                else { const cut = g.automatic(source,Number(autoPanel.querySelector('[data-target]').value),direction,edge,source,start); result={parts:cut.parts,lines:[cut]}; }
+                remainderPart=!!result.remainder; parts=result.parts; lines=result.lines; draw(); message('Otomatik bölme tamamlandı. Alan hassasiyeti ±1 m².');
             } catch(e) { message(e.message); }
         };
         autoPanel.querySelector('[data-auto]').addEventListener('click',()=>autoSplit(false));
         autoPanel.querySelector('[data-equal]').addEventListener('click',()=>autoSplit(true));
+        autoPanel.querySelector('[data-mixed]').addEventListener('click',()=>autoSplit('mixed'));
         let edgeMode = false, frontEdges = new Set(), autoFrontage = null;
         const edgeLayer = L.layerGroup().addTo(map);
         const roadPanel = section('Yol cephesi', `<div class="parcel-tools__actions"><button type="button" data-roads>OSM yollarını bul</button><button type="button" data-manual-road>Kenar seç / yol cephesi işaretle</button><button type="button" data-road-clear>İşaretleri temizle</button></div><output data-frontage>veri yok</output><p>OSM tespiti yol eksenine 12 m yakınlık ve yön uyumuna dayanır; yaklaşık değerdir. Eksik yol verisinde kenarı elle işaretleyin. Numaralı kenara dokunarak seçimi açıp kapatın.</p>`);
@@ -89,7 +98,7 @@
             const rows=[...frontEdges].map(i=>({index:i,length:autoFrontage?.find(r=>r.index===i)?.length ?? t.length(edges[i],{units:'meters'})}));
             frontageOutput.textContent=rows.length ? rows.map(r=>`Kenar ${r.index+1}: ${format(r.length)} m`).join('\n')+`\nToplam yol cephesi: ${format(rows.reduce((n,r)=>n+r.length,0))} m (${autoFrontage?'OSM yaklaşık':'elle işaretlendi'})` : 'veri yok';
         };
-        const toggleFront = i => { autoFrontage=null; if(frontEdges.has(i)) frontEdges.delete(i); else frontEdges.add(i); renderFrontage(); };
+        const toggleFront = i => { autoFrontage=null; if(frontEdges.has(i)) frontEdges.delete(i); else frontEdges.add(i); renderFrontage(); render(); };
         const osmCache = new Map();
         const overpass = async query => {
             if(osmCache.has(query))return osmCache.get(query);
@@ -106,7 +115,7 @@
             }catch { throw new Error('veri yok — OpenStreetMap servisi yanıt vermedi. Biraz sonra tekrar deneyin.'); }
         };
         roadPanel.querySelector('[data-manual-road]').addEventListener('click',()=>{onStart();picking=false;edgeMode=!edgeMode;if(edgeMode)focusParcel();renderFrontage();message(edgeMode?'Numaralı kenara veya kenarın yakınına dokunun.':'Kenar seçimi kapatıldı.');});
-        roadPanel.querySelector('[data-road-clear]').addEventListener('click',()=>{frontEdges.clear();autoFrontage=null;renderFrontage();});
+        roadPanel.querySelector('[data-road-clear]').addEventListener('click',()=>{frontEdges.clear();autoFrontage=null;renderFrontage();render();});
         roadPanel.querySelector('[data-roads]').addEventListener('click',async event=>{
             const snapshot=key; event.target.disabled=true;frontageOutput.textContent='OSM yolları sorgulanıyor…';
             try {
@@ -114,7 +123,7 @@
                 const records=await overpass(`way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|track|road)(_link)?$"](${bounds[1]},${bounds[0]},${bounds[3]},${bounds[2]});`);
                 if(snapshot!==key)return;
                 const roads=records.filter(r=>r.geometry?.length>=2).map(r=>t.lineString(r.geometry.map(p=>[p.lon,p.lat])));
-                autoFrontage=g.frontage(source,roads);frontEdges=new Set(autoFrontage.map(r=>r.index));renderFrontage();
+                autoFrontage=g.frontage(source,roads);frontEdges=new Set(autoFrontage.map(r=>r.index));renderFrontage();render();
             }catch(e){if(snapshot===key)frontageOutput.textContent=e.message;}
             finally{event.target.disabled=false;}
         });
@@ -183,7 +192,7 @@
         });
         const layerPanel=section('Katmanlar','<div class="parcel-tools__actions"><button type="button" data-pt-map="normal">Normal harita</button><button type="button" data-pt-map="satellite">Uydu görüntüsü</button></div><p>Normal: © OpenStreetMap katkıcıları · Uydu: Esri World Imagery.</p><p>İmar planı: veri yok — ücretsiz, anahtarsız ve yeniden kullanımı doğrulanmış resmî harita katmanı bulunamadı.</p>');
         layerPanel.querySelectorAll('[data-pt-map]').forEach(button=>button.addEventListener('click',()=>root.querySelector(`[data-basemap="${button.dataset.ptMap}"]`).click()));
-        const pdfPanel=section('PDF olarak gönder','<button type="button" data-pdf>PDF Oluştur</button><output data-pdf-status></output><p>Çizim, hesaplar, logo ve iletişim bilgileri tek sayfada indirilir. PDF sunucuya kaydedilmez.</p>');
+        const pdfPanel=section('PDF olarak gönder','<button type="button" data-pdf>PDF Oluştur</button><output data-pdf-status></output><p>Çizim, hesaplar, logo ve iletişim bilgileri parça tablosuyla indirilir. PDF sunucuya kaydedilmez.</p>');
         pdfPanel.querySelector('[data-pdf]').addEventListener('click',async event=>{
             const status=pdfPanel.querySelector('[data-pdf-status]');event.target.disabled=true;status.textContent='PDF hazırlanıyor…';
             try{
@@ -215,15 +224,15 @@
                 lines.forEach(l=>line(l.endpoints,'#111827',3));
                 for(const index of frontEdges)line(g.edges(source)[index].geometry.coordinates,'#dc2626',7);
                 ctx.fillStyle='#0f172a';ctx.font='bold 25px Arial';
-                parts.forEach((p,i)=>{const center=xy(t.toMercator(t.pointOnFeature(p)).geometry.coordinates);ctx.fillText(String.fromCharCode(65+i),center[0],center[1]);});
+                parts.forEach((p,i)=>{const center=xy(t.toMercator(t.pointOnFeature(p)).geometry.coordinates);ctx.fillText('P'+(i+1),center[0],center[1]);});
                 ctx.restore();ctx.fillStyle='#0f172a';ctx.font='bold 23px Arial';ctx.fillText('Kuzey ↑',1060,230);
-                ctx.font='19px Arial';ctx.fillText('Şematik çizim · A yeşil · B turuncu · yol cephesi kırmızı · yapı alanı taralı',55,695);
+                ctx.font='19px Arial';ctx.fillText('Şematik çizim · P1, P2… · yol cephesi kırmızı · yapı alanı taralı',55,695);
                 const content=[
                     ...['city','district','neighborhood','block','parcel'].map((field,i)=>`${['İl','İlçe','Mahalle','Ada','Parsel'][i]}: ${metadata[field]||'veri yok'}`),
                     `Konum: ${metadata.latitude?.toFixed(6)||'veri yok'}, ${metadata.longitude?.toFixed(6)||'veri yok'}`,
-                    ...[...q('results').children].map(n=>n.textContent),
+                    ...[...q('results').children].filter(n=>n.dataset.parcelResult==='Parselin tamamı').map(n=>n.textContent),
                     `m² fiyatı: ${price.value!==''?format(Number(price.value))+' TL':'veri yok'}`,
-                    ...valuePanel.querySelector('[data-values]').textContent.split('\n'),
+                    valuePanel.querySelector('[data-values]').textContent.split('\n')[0],
                     priceStatus.textContent,
                     'Yol cephesi: '+frontageOutput.textContent,
                     'İmar hesabı: '+zoningPanel.querySelector('[data-zoning-result]').textContent,
@@ -244,18 +253,25 @@
                 ctx.font='17px Arial';ctx.fillText('Geometri: Turf.js · Parsel: mevcut TKGM sorgusu · Çevre ve yollar: © OpenStreetMap katkıcıları',55,1695);
                 const pdfDocument=await window.PDFLib.PDFDocument.create();
                 const page=pdfDocument.addPage([595.28,841.89]);const png=await pdfDocument.embedPng(canvas.toDataURL('image/png'));page.drawImage(png,{x:0,y:0,width:595.28,height:841.89});
+                // Dedicated, paginated part table keeps every piece legible, including 50+ parts.
+                for(let offset=0;offset<parts.length;offset+=24){
+                    const table=document.createElement('canvas');table.width=1240;table.height=1754;const pen=table.getContext('2d');pen.fillStyle='#fff';pen.fillRect(0,0,1240,1754);pen.fillStyle='#0f172a';pen.font='bold 32px Arial';pen.fillText('Parça tablosu',55,75);pen.font='21px Arial';pen.fillText('Parça       Alan (m²)       Çevre (m)       Yol cephesi (m)       Değer (TL)',55,130);
+                    parts.slice(offset,offset+24).forEach((p,j)=>{const i=offset+j,y=195+j*58;pen.fillStyle=colors[i];pen.fillRect(55,y-20,18,18);pen.fillStyle='#0f172a';pen.font='20px Arial';const frontage=g.partFrontage(p,source,[...frontEdges]);[partName(i),format(g.area(p)),format(g.perimeter(p)),frontage===null?'veri yok':format(frontage),price.value!==''?format(g.area(p)*Number(price.value)):'veri yok'].forEach((v,k)=>pen.fillText(v,[85,280,460,650,930][k]||85,y));});
+                    pen.fillStyle='#475569';pen.fillText('Bilgi amaçlıdır, resmi ölçüm yerine geçmez.',55,1660);const image=await pdfDocument.embedPng(table.toDataURL('image/png'));pdfDocument.addPage([595.28,841.89]).drawImage(image,{x:0,y:0,width:595.28,height:841.89});
+                }
                 const blob=new Blob([await pdfDocument.save()],{type:'application/pdf'}),url=URL.createObjectURL(blob),download=window.document.createElement('a');
                 download.href=url;download.download=`parsel-${String(metadata.block||'ada').replace(/[^0-9a-z-]/gi,'')}-${String(metadata.parcel||'rapor').replace(/[^0-9a-z-]/gi,'')}.pdf`;download.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-                status.textContent='Tek sayfalık PDF indirildi.';
+                status.textContent='PDF ve tüm parça tabloları indirildi.';
             }catch(e){status.textContent=e.message||'PDF oluşturulamadı.';}
             finally{event.target.disabled=false;}
         });
         const render = () => {
             q('results').replaceChildren();
             if (!source) return;
-            const rows = [['Parselin tamamı', source], ...parts.map((p, i) => [`${String.fromCharCode(65 + i)} parçası`, p])];
+            const rows = [['Parselin tamamı', source], ...parts.map((p, i) => [partName(i), p])];
             for (const [label, f] of rows) {
                 const row = document.createElement('p'); row.textContent = `${label}: ${format(g.area(f))} m² · çevre ${format(g.perimeter(f))} m`;
+                if(f!==source){const frontage=g.partFrontage(f,source,[...frontEdges]);row.textContent+=' · yol cephesi '+(frontage===null?'veri yok':format(frontage)+' m');}
                 row.dataset.parcelResult = label; q('results').append(row);
             }
             for (const [i, line] of lines.entries()) {
@@ -265,14 +281,17 @@
         };
         const draw = () => {
             shapes.clearLayers();
-            parts.forEach((p, i) => L.geoJSON(p, { interactive: false, style: { color: colors[i], fillColor: colors[i], fillOpacity: 0.3, weight: 3 } }).addTo(shapes));
+            parts.forEach((p, i) => {
+                L.geoJSON(p, { interactive: false, style: { color: colors[i], fillColor: colors[i], fillOpacity: 0.3, weight: 3 } }).addTo(shapes);
+                const point=t.pointOnFeature(p).geometry.coordinates;L.marker([point[1],point[0]],{interactive:false,icon:L.divIcon({className:'parcel-tools__part-label',html:'P'+(i+1),iconSize:[40,24]})}).addTo(shapes);
+            });
             lines.forEach(line => L.polyline(line.endpoints.map(p => [p[1], p[0]]), { interactive: false, color: '#111827', dashArray: '8 5', weight: 3 }).addTo(shapes));
             render();
         };
-        const clear = () => { invalidateZoning(); picking = false; edgeMode=false; frontEdges.clear(); autoFrontage=null; edgeLayer.clearLayers(); frontageOutput.textContent='veri yok'; points = []; parts = []; lines = []; shapes.clearLayers(); handles.clearLayers(); render(); message('Parsel eski haline getirildi.'); };
+        const clear = () => { invalidateZoning(); picking = false; edgeMode=false; frontEdges.clear(); autoFrontage=null; edgeLayer.clearLayers(); frontageOutput.textContent='veri yok'; points = []; remainderPart=false; parts = []; lines = []; shapes.clearLayers(); handles.clearLayers(); render(); message('Parsel eski haline getirildi.'); };
         const applyManual = () => {
             try {
-                const result = g.cut(source, points); parts = result.parts; lines = [result]; draw(); message('A yeşil, B turuncu. Uçları sürükleyerek çizgiyi değiştirebilirsiniz.');
+                const result = g.cut(source, points); remainderPart=false; parts = result.parts; lines = [result]; draw(); message('A yeşil, B turuncu. Uçları sürükleyerek çizgiyi değiştirebilirsiniz.');
             } catch (error) { parts = []; lines = []; draw(); message(error.message); }
         };
         const addHandle = coordinate => {
