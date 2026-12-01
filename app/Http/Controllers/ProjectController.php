@@ -12,6 +12,9 @@ class ProjectController extends Controller
 {
     public function index(Request $request): View|\Illuminate\Http\JsonResponse
     {
+        if ($request->boolean('parcel_tools_elevation')) {
+            return app(ParcelElevationController::class)($request);
+        }
         if ($request->boolean('parcel_tools_osm')) {
             return app(ParcelOsmController::class)($request);
         }

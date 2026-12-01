@@ -161,7 +161,15 @@
                 zoningPanel.querySelector('[data-zoning-result]').textContent=zoningText;
             }catch(e){invalidateZoning();zoningPanel.querySelector('[data-zoning-result]').textContent=e.message;}
         });
-        section('Eğim ve yükseklik', '<p>Ortalama rakım: veri yok · En yüksek nokta: veri yok · En düşük nokta: veri yok · Ortalama eğim: veri yok</p><p>Open-Meteo ücretsiz erişimi ticari kullanımı kapsamıyor. Ücretli veya anahtar isteyen kaynak kullanmama tercihiniz nedeniyle bu hesap etkinleştirilmedi.</p>');
+        let elevationText='veri yok';
+        const elevationPanel=section('Eğim ve yükseklik','<button type="button" data-elevation>Rakım ve eğimi hesapla</button><output data-elevation-result>veri yok</output><p>NASA/NGA SRTM GL1 · USGS / OpenTopography · 30 m · EGM96. Yaklaşık örnekleme; küçük parsellerde ayrıntılı arazi ölçümü değildir.</p>');
+        const loadElevation=async()=>{
+            const snapshot=key;const button=elevationPanel.querySelector('button');button.disabled=true;elevationPanel.querySelector('output').textContent='Hesaplanıyor…';
+            try{const response=await fetch('/projeler?'+new URLSearchParams({parcel_tools_elevation:'1',geometry:JSON.stringify(source.geometry)}),{signal:AbortSignal.timeout(15000),headers:{Accept:'application/json'}});if(!response.ok)throw new Error();const data=await response.json();if(snapshot!==key)return;
+                elevationText=data.available?'Ortalama rakım: '+format(data.mean)+' m · En yüksek nokta: '+format(data.max)+' m · En düşük nokta: '+format(data.min)+' m · Ortalama eğim: %'+format(data.slope_percent):'veri yok';
+            }catch{if(snapshot===key)elevationText='veri yok';}finally{if(snapshot===key){elevationPanel.querySelector('output').textContent=elevationText;button.disabled=false;}}
+        };
+        elevationPanel.querySelector('button').addEventListener('click',loadElevation);
         const nearbyPanel=section('Yakın yerlere mesafe', '<button type="button" data-nearby>Yakın yerleri bul</button><output data-nearby-results>veri yok</output><p>Parsel sınırına kuş uçuşu mesafeler. OSM kayıtları içinde, parsel çevresinde en az 5 km arama yapılır; daha uzaktaki veya OSM’de kayıtlı olmayan yerler için veri yok gösterilir.</p>');
         const nearbyOutput=nearbyPanel.querySelector('[data-nearby-results]');
         nearbyPanel.querySelector('[data-nearby]').addEventListener('click',async event=>{
@@ -228,7 +236,7 @@
                     priceStatus.textContent,
                     'Yol cephesi: '+frontageOutput.textContent,
                     'İmar hesabı: '+zoningPanel.querySelector('[data-zoning-result]').textContent,
-                    'Rakım / en yüksek / en düşük / eğim: veri yok (ücretsiz ticari kaynak yok)',
+                    elevationText,
                     'Yakın yerler: '+nearbyOutput.textContent,
                     'İmar planı katmanı: veri yok',
                     'OSM tespitleri yaklaşık, çevre araması en az 5 km; yol eksenine 12 m yakınlık esas alınır.',
@@ -301,8 +309,8 @@
                 const next = JSON.stringify(geometry);
                 metadata = { ...meta };
                 if (next === key) return;
-                clear(); nearbyOutput.textContent='veri yok'; priceStatus.textContent=''; price.value=''; key = next;
-                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); render(); }
+                clear(); elevationText='veri yok';elevationPanel.querySelector('output').textContent=elevationText; nearbyOutput.textContent='veri yok'; priceStatus.textContent=''; price.value=''; key = next;
+                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); render(); loadElevation(); }
                 catch { source = null; button.hidden = true; panel.hidden = true; }
             },
             reset() { source = null; metadata = {}; key = ''; clear(); panel.hidden = true; button.hidden = true; },
