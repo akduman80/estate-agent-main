@@ -190,8 +190,9 @@
             }catch(e){if(snapshot===key)nearbyOutput.textContent=e.message;}
             finally{event.target.disabled=false;}
         });
-        const layerPanel=section('Katmanlar','<div class="parcel-tools__actions"><button type="button" data-pt-map="normal">Normal harita</button><button type="button" data-pt-map="satellite">Uydu görüntüsü</button></div><p>Normal: © OpenStreetMap katkıcıları · Uydu: Esri World Imagery.</p><p>İmar planı: veri yok — ücretsiz, anahtarsız ve yeniden kullanımı doğrulanmış resmî harita katmanı bulunamadı.</p>');
+        const layerPanel=section('Katmanlar','<div class="parcel-tools__actions"><button type="button" data-pt-map="normal">Normal harita</button><button type="button" data-pt-map="satellite">Uydu görüntüsü</button></div><p>Normal: © OpenStreetMap katkıcıları · Uydu: Esri World Imagery.</p>');
         layerPanel.querySelectorAll('[data-pt-map]').forEach(button=>button.addEventListener('click',()=>root.querySelector(`[data-basemap="${button.dataset.ptMap}"]`).click()));
+        const plan=window.ZydParcelPlan?.(map,layerPanel);
         const pdfPanel=section('PDF olarak gönder','<button type="button" data-pdf>PDF Oluştur</button><output data-pdf-status></output><p>Çizim, hesaplar, logo ve iletişim bilgileri parça tablosuyla indirilir. PDF sunucuya kaydedilmez.</p>');
         pdfPanel.querySelector('[data-pdf]').addEventListener('click',async event=>{
             const status=pdfPanel.querySelector('[data-pdf-status]');event.target.disabled=true;status.textContent='PDF hazırlanıyor…';
@@ -238,7 +239,7 @@
                     'İmar hesabı: '+zoningPanel.querySelector('[data-zoning-result]').textContent,
                     elevationText,
                     'Yakın yerler: '+nearbyOutput.textContent,
-                    'İmar planı katmanı: veri yok',
+                    'İmar planı katmanı: '+(plan?.summary()||'veri yok'),
                     'OSM tespitleri yaklaşık, çevre araması en az 5 km; yol eksenine 12 m yakınlık esas alınır.',
                 ].filter(Boolean).flatMap(s=>s.split('\n'));
                 let font=22,wrapped=[];
@@ -310,10 +311,10 @@
                 metadata = { ...meta };
                 if (next === key) return;
                 clear(); elevationText='veri yok';elevationPanel.querySelector('output').textContent=elevationText; nearbyOutput.textContent='veri yok'; priceStatus.textContent=''; price.value=''; key = next;
-                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); valuePanel.querySelector('[data-price-category]').value=/tarla/i.test(metadata.quality||'')?'Tarla':'Arsa'; render(); loadElevation(); }
+                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); valuePanel.querySelector('[data-price-category]').value=/tarla/i.test(metadata.quality||'')?'Tarla':'Arsa'; render(); loadElevation(); plan?.setParcel(source,metadata); }
                 catch { source = null; button.hidden = true; panel.hidden = true; }
             },
-            reset() { source = null; metadata = {}; key = ''; clear(); panel.hidden = true; button.hidden = true; },
+            reset() { plan?.reset(); source = null; metadata = {}; key = ''; clear(); panel.hidden = true; button.hidden = true; },
             pick(latlng) {
                 if (edgeMode && source) {
                     const point=t.point([latlng.lng,latlng.lat]);
@@ -328,7 +329,7 @@
                 else message('İkinci noktayı parselin karşı tarafında seçin.');
                 return true;
             },
-            destroy() { shapes.remove(); handles.remove(); edgeLayer.remove(); zoningLayer.remove(); panel.remove(); button.remove(); },
+            destroy() { plan?.destroy(); shapes.remove(); handles.remove(); edgeLayer.remove(); zoningLayer.remove(); panel.remove(); button.remove(); },
         };
         return api;
     };

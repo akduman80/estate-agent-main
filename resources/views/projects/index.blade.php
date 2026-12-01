@@ -10,6 +10,9 @@
         <section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <div id="parcel-report-brand" hidden data-logo="{{ app(\App\Services\SiteLogoService::class)->url('fe-assets/assets/img/zydemlak-logo-transparent.png') }}" data-phone="{{ \App\Models\Setting::get('site_phone', '0530 360 77 69') }}"></div>
             @include('partials.projects-map-explorer')
+            @if(\App\Support\ParcelToolAccess::admin())
+                <livewire:parcel-plan-manager />
+            @endif
             <a href="{{ route('shared-map') }}" class="mb-4 inline-block font-bold text-blue-700">İlan ve proje haritasını aç</a>
 
             <form method="GET" action="{{ route('projects.index') }}" class="mb-8 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-4" aria-label="Proje konum filtreleri">
@@ -57,6 +60,7 @@
         <script src="{{ asset('vendor/pdf-output/pdf-lib.min.js') }}" defer></script>
         <script src="{{ asset('zyd-map/parcel-geometry.js') }}?v={{ filemtime(public_path('zyd-map/parcel-geometry.js')) }}" defer></script>
         <script src="{{ asset('zyd-map/parcel-tools.js') }}?v={{ filemtime(public_path('zyd-map/parcel-tools.js')) }}" defer></script>
+        <script src="{{ asset('zyd-map/parcel-plan.js') }}?v={{ filemtime(public_path('zyd-map/parcel-plan.js')) }}" defer></script>
         <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
         <link rel="stylesheet" href="{{ asset('zyd-map/projects-explorer.css') }}?v={{ filemtime(public_path('zyd-map/projects-explorer.css')) }}">
         <script src="{{ asset('vendor/leaflet/leaflet.js') }}" defer></script>

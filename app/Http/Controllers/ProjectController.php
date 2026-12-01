@@ -10,8 +10,11 @@ use Illuminate\Support\Facades\Storage;
 
 class ProjectController extends Controller
 {
-    public function index(Request $request): View|\Illuminate\Http\JsonResponse
+    public function index(Request $request): View|\Symfony\Component\HttpFoundation\Response
     {
+        if ($request->boolean('parcel_tools_plan')) {
+            return app(ParcelPlanController::class)($request);
+        }
         if ($request->query('parcel_admin') === 'prices') {
             \App\Support\ParcelToolAccess::authorize();
             return view('projects.parcel-admin');
