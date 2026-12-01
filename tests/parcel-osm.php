@@ -9,8 +9,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use App\Http\Controllers\ParcelOsmController;
 function check($condition, $message) { if (!$condition) { fwrite(STDERR, 'FAIL: '.$message."\n"); exit(1); } }
-config(['cache.stores.file.path'=>sys_get_temp_dir().'/parcel-v2-osm-test-'.getmypid()]);
-Cache::forgetDriver('file');
+config(['parcel_tools.osm_cache_path'=>sys_get_temp_dir().'/parcel-v2-osm-test-'.getmypid()]);
 $request=Illuminate\Http\Request::create('/projeler','GET',['kind'=>'roads','south'=>37.05,'west'=>36.26,'north'=>37.06,'east'=>36.27]);
 Http::fake([
     ParcelOsmController::SERVERS[0]=>Http::failedConnection(),

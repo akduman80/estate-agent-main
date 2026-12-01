@@ -20,7 +20,7 @@ class ParcelOsmController extends Controller
         $bounds = array_map(fn ($name) => round((float) $input[$name], 6), ['south', 'west', 'north', 'east']);
         abort_unless($bounds[2] > $bounds[0] && $bounds[3] > $bounds[1] && $bounds[2]-$bounds[0] <= .2 && $bounds[3]-$bounds[1] <= .2, 422);
         $key = 'parcel-v2-osm:'.hash('sha256', $input['kind'].json_encode($bounds));
-        $cache = Cache::store('file');
+        $cache = Cache::build(['driver'=>'file','path'=>config('parcel_tools.osm_cache_path',storage_path('app/private/parcel-tools-v2/osm-cache'))]);
         if ($stored = $cache->get($key)) return response()->json($stored + ['cached' => true]);
         if ($cache->has($key.':failed')) return response()->json(['elements'=>[], 'message'=>'veri yok — OpenStreetMap servisi yanıt vermedi'], 503);
         if (! $cache->add($key.':busy', true, 30)) return response()->json(['elements'=>[], 'message'=>'Sorgu sürüyor, biraz sonra tekrar deneyin'], 429);
