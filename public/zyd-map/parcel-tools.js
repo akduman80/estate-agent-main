@@ -28,7 +28,7 @@
             const summary = document.createElement('summary'); summary.textContent = title; node.append(summary);
             const content = document.createElement('div'); content.innerHTML = html; node.append(content); q('extensions').append(node); return content;
         };
-        const valuePanel = section('Değer hesabı', `<label>Metrekare fiyatı (TL)<input type="number" min="0" max="1000000000000" step="0.01" inputmode="decimal" data-price></label><label>Taşınmaz türü<select data-price-category><option>Arsa</option><option>Tarla</option></select></label><button type="button" data-average>Bölge ortalaması</button><output data-price-status></output><output data-values></output>`);
+        const valuePanel = section('Değer hesabı', `<label>Metrekare fiyatı (TL)<input type="number" min="0" max="1000000000000" step="0.01" inputmode="decimal" data-price></label><label>Taşınmaz türü<select data-price-category><option>Arsa</option><option>Tarla</option></select></label><button type="button" data-average>Bölge ortalaması</button><output data-price-status></output><output data-values></output><p class="parcel-tools__notice" data-value-legal-notice>Bu değer, bölgedeki ilanlara dayanan yaklaşık bir tahmindir; lisanslı gayrimenkul değerleme raporu değildir.</p>`);
         const price = valuePanel.querySelector('[data-price]');
         const priceStatus = valuePanel.querySelector('[data-price-status]');
         extensions.push(() => {
@@ -252,13 +252,19 @@
                 ctx.fillStyle='#0f172a';wrapped.forEach((text,i)=>ctx.fillText(text,55+(i>=half?575:0),735+(i%half)*lineHeight));
                 ctx.fillStyle='#475569';ctx.font='20px Arial';ctx.fillText('Değerler bilgi amaçlıdır, resmi ölçüm yerine geçmez',55,1660);
                 ctx.font='17px Arial';ctx.fillText('Geometri: Turf.js · Parsel: mevcut TKGM sorgusu · Çevre ve yollar: © OpenStreetMap katkıcıları',55,1695);
+                const drawLegalFooter = pen => {
+                    pen.fillStyle='#475569';pen.font='17px Arial';
+                    pen.fillText('Bu rapor yalnızca bilgilendirme amaçlıdır; resmi belge yerine geçmez ve tapu, kadastro,',55,1720);
+                    pen.fillText('imar ve belediye işlemlerinde kullanılamaz.',55,1742);
+                };
+                drawLegalFooter(ctx);
                 const pdfDocument=await window.PDFLib.PDFDocument.create();
                 const page=pdfDocument.addPage([595.28,841.89]);const png=await pdfDocument.embedPng(canvas.toDataURL('image/png'));page.drawImage(png,{x:0,y:0,width:595.28,height:841.89});
                 // Dedicated, paginated part table keeps every piece legible, including 50+ parts.
                 for(let offset=0;offset<parts.length;offset+=24){
                     const table=document.createElement('canvas');table.width=1240;table.height=1754;const pen=table.getContext('2d');pen.fillStyle='#fff';pen.fillRect(0,0,1240,1754);pen.fillStyle='#0f172a';pen.font='bold 32px Arial';pen.fillText('Parça tablosu',55,75);pen.font='21px Arial';pen.fillText('Parça       Alan (m²)       Çevre (m)       Yol cephesi (m)       Değer (TL)',55,130);
                     parts.slice(offset,offset+24).forEach((p,j)=>{const i=offset+j,y=195+j*58;pen.fillStyle=colors[i];pen.fillRect(55,y-20,18,18);pen.fillStyle='#0f172a';pen.font='20px Arial';const frontage=g.partFrontage(p,source,[...frontEdges]);[partName(i),format(g.area(p)),format(g.perimeter(p)),frontage===null?'veri yok':format(frontage),price.value!==''?format(g.area(p)*Number(price.value)):'veri yok'].forEach((v,k)=>pen.fillText(v,[85,280,460,650,930][k]||85,y));});
-                    pen.fillStyle='#475569';pen.fillText('Bilgi amaçlıdır, resmi ölçüm yerine geçmez.',55,1660);const image=await pdfDocument.embedPng(table.toDataURL('image/png'));pdfDocument.addPage([595.28,841.89]).drawImage(image,{x:0,y:0,width:595.28,height:841.89});
+                    pen.fillStyle='#475569';pen.fillText('Bilgi amaçlıdır, resmi ölçüm yerine geçmez.',55,1660);drawLegalFooter(pen);const image=await pdfDocument.embedPng(table.toDataURL('image/png'));pdfDocument.addPage([595.28,841.89]).drawImage(image,{x:0,y:0,width:595.28,height:841.89});
                 }
                 const blob=new Blob([await pdfDocument.save()],{type:'application/pdf'}),url=URL.createObjectURL(blob),download=window.document.createElement('a');
                 download.href=url;download.download=`parsel-${String(metadata.block||'ada').replace(/[^0-9a-z-]/gi,'')}-${String(metadata.parcel||'rapor').replace(/[^0-9a-z-]/gi,'')}.pdf`;download.click();setTimeout(()=>URL.revokeObjectURL(url),30000);

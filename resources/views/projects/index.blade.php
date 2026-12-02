@@ -10,6 +10,7 @@
         <section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <div id="parcel-report-brand" hidden data-logo="{{ app(\App\Services\SiteLogoService::class)->url('fe-assets/assets/img/zydemlak-logo-transparent.png') }}" data-phone="{{ \App\Models\Setting::get('site_phone', '0530 360 77 69') }}"></div>
             @include('partials.projects-map-explorer')
+            @include('partials.projects-map-legal-notice')
             @if(\App\Support\ParcelToolAccess::admin())
                 <livewire:parcel-plan-manager />
             @endif
@@ -55,6 +56,7 @@
     </main>
 
     @push('head')
+        <script src="{{ asset('zyd-map/parcel-legal-notice.js') }}?v={{ filemtime(public_path('zyd-map/parcel-legal-notice.js')) }}" defer></script>
         <link rel="stylesheet" href="{{ asset('zyd-map/parcel-tools.css') }}?v={{ filemtime(public_path('zyd-map/parcel-tools.css')) }}">
         <script src="{{ asset('vendor/turf/turf.min.js') }}" defer></script>
         <script src="{{ asset('vendor/pdf-output/pdf-lib.min.js') }}" defer></script>
