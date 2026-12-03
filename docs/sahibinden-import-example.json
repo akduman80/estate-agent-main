@@ -1,0 +1,23 @@
+{
+  "listings": [
+    {
+      "external_id": "1234567890",
+      "title": "ÖRNEK — gerçek ilan değildir",
+      "description": "Kendi izinli ilan açıklamanızı girin.",
+      "price": "1250000.50",
+      "currency": "TRY",
+      "type": "Satılık",
+      "category": "Daire",
+      "city_id": "Osmaniye",
+      "district_id": "Merkez",
+      "neighborhood_id": "Yaverpaşa",
+      "mapped_address": "Kullanıcı tarafından doğrulanacak adres",
+      "square_meters": "120",
+      "net_square_meters": "100",
+      "room_count": "3+1",
+      "advisor": "Dosyadaki danışman adı",
+      "features": { "Balkon": "Var", "Otopark": "Açık" },
+      "photos": ["ornek-ev-1.jpg", "ornek-ev-2.jpg"]
+    }
+  ]
+}
