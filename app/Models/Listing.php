@@ -21,6 +21,7 @@ class Listing extends Model
         'latitude', 'longitude', 'mapped_address', 'extra_fields', 'mobile_video_paths',
         'user_id',
         'created_by_id',
+        'assigned_consultant_id',
         'business_profile_id',
         'source_type',
         'title',
@@ -124,6 +125,23 @@ class Listing extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function assignedConsultant(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_consultant_id');
+    }
+
+    /** Ziyade Emlak ilanları ve diğer muaf ilanlar süresizdir (kural: ListingLifecycleService). */
+    public function hasUnlimitedTerm(): bool
+    {
+        return app(\App\Services\ListingLifecycleService::class)->isExempt($this);
+    }
+
+    /** Ziyade Emlak'a ait ilan (sahibi supervisor hesabı); danışman yalnız bu ilanlara atanabilir. */
+    public function isZiyadeListing(): bool
+    {
+        return app(\App\Services\ListingLifecycleService::class)->ownerIsZiyade($this);
     }
 
     public function images(): HasMany

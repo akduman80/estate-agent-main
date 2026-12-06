@@ -15,7 +15,7 @@ class HomeController extends Controller
     public function index(MarketDataService $marketData): View
     {
         $rentPeriodRate = RentPeriodRate::whereDate('period', now()->startOfMonth()->toDateString())->whereDate('published_on', '<=', today())->first();
-        $recentListings = Listing::query()->with(['images', 'eidsVerification'])->published()
+        $recentListings = Listing::query()->with(['images', 'eidsVerification', 'user'])->published()
             ->orderByDesc('is_featured')->latest()->take(6)->get();
 
         $featuredPost = Post::query()->with('category')->where('status', 'published')

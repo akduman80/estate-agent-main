@@ -62,7 +62,24 @@ class EditListing extends EditRecord
                     Notification::make()->warning()->title('İlan yayından kaldırıldı')->send();
                     $this->redirect(ListingResource::getUrl('index'));
                 }),
+            Actions\Action::make('renewListing')
+                ->label('İlanı Yenile')
+                ->icon('heroicon-o-arrow-path')
+                ->color('success')
+                ->requiresConfirmation()
+                ->modalDescription('İlanın yayın süresi bugünden itibaren yeniden 30 gün olarak başlar.')
+                ->visible(fn (): bool => app(\App\Services\ListingLifecycleService::class)->canRenew($this->record, auth()->user()))
+                ->action(function (): void {
+                    try {
+                        app(\App\Services\ListingLifecycleService::class)->renew($this->record, auth()->user());
+                        Notification::make()->success()->title('İlan 30 gün için yenilendi')->send();
+                        $this->redirect(ListingResource::getUrl('index'));
+                    } catch (\Illuminate\Validation\ValidationException $error) {
+                        Notification::make()->danger()->title('İlan yenilenemedi')->body(collect($error->errors())->flatten()->implode(' '))->send();
+                    }
+                }),
             Actions\DeleteAction::make()
+                ->hidden(fn (): bool => ListingResource::isZiyadeConsultant())
                 ->label('İlanı kaldır')
                 ->modalHeading('İlan kalıcı olarak silinsin mi?')
                 ->modalDescription('Bu işlem geri alınamaz. İlan kalıcı olarak silinecek.'),

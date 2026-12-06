@@ -12,6 +12,7 @@ use App\Services\ListingPublicationService;
 use App\Services\ListingQuotaService;
 use App\Services\ListingLifecycleService;
 use App\Support\ListingDecimal;
+use App\Support\ListingTerm;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -42,6 +43,7 @@ class ListingResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('user'))
             ->columns([
                 Tables\Columns\TextColumn::make('title')
                     ->label('İlan Başlığı')
@@ -117,7 +119,12 @@ class ListingResource extends Resource
                         }
                         if ($record->publication_status !== 'approved' || ! $record->is_active) return '—';
                         return $record->expires_at ? 'Kalan süre: '.$service->remainingDays($record).' gün' : '—';
-                    })->wrap(),
+                    })
+                    // Yayın ve bitiş tarihi; 5 gün ve altı turuncu, süresi dolmuş kırmızı.
+                    ->description(fn (Listing $record): string => static::termDates($record))
+                    ->badge()
+                    ->color(fn (Listing $record): string => ListingTerm::color(ListingTerm::for($record)['tone']))
+                    ->wrap(),
             ])
             ->filters([])
             ->actions([
@@ -138,7 +145,9 @@ class ListingResource extends Resource
                             }
                         }),
                     Tables\Actions\EditAction::make(),
+                    static::assignConsultantTableAction(),
                     Tables\Actions\DeleteAction::make()
+                        ->hidden(fn (): bool => static::isZiyadeConsultant())
                         ->label('İlanı kaldır')
                         ->icon('heroicon-o-trash')
                         ->color('danger')
@@ -204,6 +213,49 @@ class ListingResource extends Resource
             || ! app(ListingQuotaService::class)->hasReachedLimit($user);
     }
 
+    public static function termDates(Listing $record): string
+    {
+        $term = ListingTerm::for($record);
+        $text = 'Yayın: '.ListingTerm::date($term['published_at']).' · Bitiş: '.($term['unlimited'] ? 'Süresiz' : ListingTerm::date($term['expires_at']));
+
+        return $term['deletes_at'] ? $text.' · Silinme: '.ListingTerm::date($term['deletes_at']) : $text;
+    }
+
+    /** Ziyade Emlak danışmanı ilan silemez. */
+    public static function isZiyadeConsultant(): bool
+    {
+        $user = auth()->user();
+
+        return $user?->role === UserRole::CONSULTANT && $user->isZiyadeConsultant();
+    }
+
+    /** @return array<int, string> */
+    public static function ziyadeConsultantOptions(): array
+    {
+        return User::ziyadeConsultants()->where('account_status', \App\Enums\AccountStatus::ACTIVE->value)
+            ->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    private static function assignConsultantTableAction(): Tables\Actions\Action
+    {
+        return Tables\Actions\Action::make('assignConsultant')
+            ->label('Danışman ata / değiştir')
+            ->icon('heroicon-o-user-plus')
+            ->visible(fn (Listing $record): bool => auth()->user()?->role === UserRole::SUPERVISOR && $record->isZiyadeListing())
+            ->fillForm(fn (Listing $record): array => ['assigned_consultant_id' => $record->assigned_consultant_id])
+            ->form([
+                \Filament\Forms\Components\Select::make('assigned_consultant_id')
+                    ->label('Ziyade Emlak danışmanı')
+                    ->options(fn (): array => static::ziyadeConsultantOptions())
+                    ->placeholder('Danışman yok (0530 360 77 69 gösterilir)')
+                    ->searchable(),
+            ])
+            ->action(function (Listing $record, array $data): void {
+                $record->forceFill(['assigned_consultant_id' => $data['assigned_consultant_id'] ?: null])->save();
+                Notification::make()->success()->title('İlan danışmanı güncellendi')->send();
+            });
+    }
+
     public static function getEloquentQuery(): Builder
     {
         $query = parent::getEloquentQuery();
@@ -212,7 +264,10 @@ class ListingResource extends Resource
 
         // Eğer kullanıcı AGENT ise sadece kendi ilanlarını görsün
         if ($user?->role === UserRole::CONSULTANT) {
-            return $query->where('created_by_id', $user->id);
+            // Danışman: kendisine atanmış ilanlar; atama yoksa kendi girdiği ilanlar.
+            return $query->where(fn (Builder $query) => $query
+                ->where('assigned_consultant_id', $user->id)
+                ->orWhere(fn (Builder $query) => $query->whereNull('assigned_consultant_id')->where('created_by_id', $user->id)));
         }
 
         if ($user && in_array($user->role, [UserRole::AGENT, UserRole::INDIVIDUAL], true)) {

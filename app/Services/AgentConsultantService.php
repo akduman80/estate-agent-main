@@ -15,11 +15,13 @@ class AgentConsultantService
 
     public function create(User $agent, array $data): User
     {
-        abort_unless($agent->role === UserRole::AGENT && $agent->isActive(), 403);
+        // Ziyade Emlak (supervisor) de danışman ekleyebilir; Ziyade Emlak için danışman sayısı sınırı yoktur.
+        $isZiyade = $agent->role === UserRole::SUPERVISOR;
+        abort_unless(($agent->role === UserRole::AGENT || $isZiyade) && $agent->isActive(), 403);
 
-        return DB::transaction(function () use ($agent, $data): User {
+        return DB::transaction(function () use ($agent, $data, $isZiyade): User {
             $activeCount = AgentConsultant::query()->where('agent_id', $agent->id)->where('status', 'active')->lockForUpdate()->count();
-            if ($activeCount >= self::MAX_ACTIVE_CONSULTANTS) {
+            if (! $isZiyade && $activeCount >= self::MAX_ACTIVE_CONSULTANTS) {
                 throw ValidationException::withMessages(['consultant' => 'Bir agent en fazla 3 aktif danışman ekleyebilir.']);
             }
 
@@ -32,6 +34,8 @@ class AgentConsultantService
                 'name' => trim($data['first_name'].' '.$data['last_name']),
                 'first_name' => trim($data['first_name']),
                 'last_name' => trim($data['last_name']),
+                'title' => $isZiyade ? (trim((string) ($data['title'] ?? '')) ?: null) : null,
+                'photo_path' => $isZiyade ? ($data['photo_path'] ?? null) : null,
                 'email' => $email,
                 'phone' => $data['phone'] ?? null,
                 'password' => $data['password'],
@@ -49,6 +53,21 @@ class AgentConsultantService
 
             return $consultant;
         });
+    }
+
+    /** Yalnız Ziyade Emlak ilanlarına (sahibi supervisor) Ziyade Emlak danışmanı atanabilir. */
+    public function guardListingAssignment(\App\Models\Listing $listing): void
+    {
+        if (! $listing->isDirty('assigned_consultant_id') || $listing->assigned_consultant_id === null) {
+            return;
+        }
+
+        $consultant = User::find($listing->assigned_consultant_id);
+        if (! $listing->isZiyadeListing() || ! $consultant?->isZiyadeConsultant()) {
+            throw ValidationException::withMessages([
+                'assigned_consultant_id' => 'Yalnızca Ziyade Emlak ilanlarına Ziyade Emlak danışmanı atanabilir.',
+            ]);
+        }
     }
 
     public function canWorkFor(User $consultant, User $agent): bool

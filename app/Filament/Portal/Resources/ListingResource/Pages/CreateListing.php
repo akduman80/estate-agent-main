@@ -114,8 +114,9 @@ class CreateListing extends CreateRecord
             default => $authenticatedUser,
         };
 
-        $isPlatformOwner = $authenticatedUser->role === UserRole::SUPERVISOR
-            && $owner?->id === $authenticatedUser->id;
+        $isPlatformOwner = ($authenticatedUser->role === UserRole::SUPERVISOR && $owner?->id === $authenticatedUser->id)
+            // Ziyade Emlak danışmanı kendi adına Ziyade Emlak ilanı girer; ilan Ziyade Emlak'a bağlı ve süresizdir.
+            || ($authenticatedUser->role === UserRole::CONSULTANT && $owner?->role === UserRole::SUPERVISOR);
 
         if (! $owner || (! $isPlatformOwner && $owner->role !== UserRole::AGENT && ! in_array($owner->role, [UserRole::INDIVIDUAL], true))) {
             throw ValidationException::withMessages(['user_id' => 'Geçerli bir bireysel üye veya emlakçı seçmelisiniz.']);
@@ -125,6 +126,11 @@ class CreateListing extends CreateRecord
 
         $data['user_id'] = $owner->id;
         $data['created_by_id'] = $authenticatedUser->id;
+        $data['assigned_consultant_id'] = match (true) {
+            $authenticatedUser->role === UserRole::CONSULTANT && $owner->role === UserRole::SUPERVISOR => $authenticatedUser->id,
+            $authenticatedUser->role === UserRole::SUPERVISOR && $owner->role === UserRole::SUPERVISOR => ($data['assigned_consultant_id'] ?? null) ?: null,
+            default => null,
+        };
         unset($data['owner_agent_id']);
         $data['slug'] = Str::slug($data['title']).'-'.rand(1000, 9999);
         $data['is_active'] = false;

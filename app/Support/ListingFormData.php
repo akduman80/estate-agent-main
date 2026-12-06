@@ -8,7 +8,7 @@ use Illuminate\Validation\Rule;
 
 class ListingFormData
 {
-    public const FIELDS = ['latitude', 'longitude', 'mapped_address', 'extra_fields', 'user_id', 'owner_agent_id', 'title', 'description', 'category', 'subcategory', 'type', 'price', 'currency', 'square_meters', 'net_square_meters', 'room_count', 'heating_type', 'building_age', 'furniture_status', 'floor_number', 'total_floors', 'deposit_price', 'dues_price', 'usage_status', 'facades', 'site_name', 'zoning_status', 'deed_status', 'block_number', 'parcel_number', 'sheet_number', 'kaks_emsal', 'gabari', 'credit_eligibility', 'owner_nationality', 'swap_option', 'eids_document_no', 'city_id', 'district_id', 'neighborhood_id', 'video_path', 'video_url', 'uploaded_images', 'private_note', 'form_details'];
+    public const FIELDS = ['latitude', 'longitude', 'mapped_address', 'extra_fields', 'user_id', 'owner_agent_id', 'assigned_consultant_id', 'title', 'description', 'category', 'subcategory', 'type', 'price', 'currency', 'square_meters', 'net_square_meters', 'room_count', 'heating_type', 'building_age', 'furniture_status', 'floor_number', 'total_floors', 'deposit_price', 'dues_price', 'usage_status', 'facades', 'site_name', 'zoning_status', 'deed_status', 'block_number', 'parcel_number', 'sheet_number', 'kaks_emsal', 'gabari', 'credit_eligibility', 'owner_nationality', 'swap_option', 'eids_document_no', 'city_id', 'district_id', 'neighborhood_id', 'video_path', 'video_url', 'uploaded_images', 'private_note', 'form_details'];
 
     public static function clean(array $data): array
     {

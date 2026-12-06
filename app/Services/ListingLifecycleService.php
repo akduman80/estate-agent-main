@@ -22,12 +22,30 @@ class ListingLifecycleService
     public function isExempt(Listing $listing): bool
     {
         return in_array((int) $listing->user_id, config('listings.exempt_owner_ids', []), true)
-            || ($listing->business_profile_id !== null && in_array((int) $listing->business_profile_id, config('listings.exempt_office_ids', []), true));
+            || ($listing->business_profile_id !== null && in_array((int) $listing->business_profile_id, config('listings.exempt_office_ids', []), true))
+            || $this->ownerIsZiyade($listing);
+    }
+
+    /**
+     * Ziyade Emlak ilanları süresizdir: supervisor hesaplarının ilanları ve Ziyade danışmanlarının
+     * girdiği ilanlar (bu ilanların sahibi her zaman bir supervisor hesabıdır).
+     */
+    public function ownerIsZiyade(Listing $listing): bool
+    {
+        if (! $listing->user_id) {
+            return false;
+        }
+        $owner = $listing->relationLoaded('user') && ! $listing->isDirty('user_id')
+            ? $listing->user
+            : User::query()->select(['id', 'role'])->find($listing->user_id);
+
+        return $owner?->role === UserRole::SUPERVISOR;
     }
 
     public function eligible(Builder $query): Builder
     {
         return $query->whereNotIn('user_id', config('listings.exempt_owner_ids', []))
+            ->whereNotIn('user_id', User::query()->where('role', UserRole::SUPERVISOR->value)->select('id'))
             ->where(fn (Builder $q) => $q->whereNull('business_profile_id')->orWhereNotIn('business_profile_id', config('listings.exempt_office_ids', [])));
     }
 
@@ -37,8 +55,12 @@ class ListingLifecycleService
             return true;
         }
 
+        // Danışman: kendisine atanmış ilan; atama yoksa kendi girdiği ilan. Bağlı olduğu hesapla aktif ilişki şart.
+        $ownsWork = (int) $listing->assigned_consultant_id === (int) $user->id
+            || ($listing->assigned_consultant_id === null && (int) $listing->created_by_id === (int) $user->id);
+
         return $user->role === UserRole::CONSULTANT
-            && (int) $listing->created_by_id === (int) $user->id
+            && $ownsWork
             && AgentConsultant::where('agent_id', $listing->user_id)->where('consultant_id', $user->id)->where('status', 'active')->exists();
     }
 

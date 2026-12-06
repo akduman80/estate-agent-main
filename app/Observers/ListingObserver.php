@@ -59,6 +59,8 @@ class ListingObserver
         $listing->eids_exempt = ! $listing->exists || $listing->isDirty('type')
             ? Listing::isEidsExemptType($listing->type)
             : (bool) $listing->getOriginal('eids_exempt');
+
+        app(\App\Services\AgentConsultantService::class)->guardListingAssignment($listing);
     }
 
     public function updating(Listing $listing): void

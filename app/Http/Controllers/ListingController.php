@@ -17,7 +17,7 @@ class ListingController extends Controller
         $search = trim((string) $request->input('q', ''));
 
         $listings = Listing::query()
-            ->with(['images', 'eidsVerification'])
+            ->with(['images', 'eidsVerification', 'user'])
             ->published()
             ->when($search !== '', function ($query) use ($search): void {
                 if (ctype_digit($search)) {
@@ -54,7 +54,7 @@ class ListingController extends Controller
             ->withQueryString();
 
         $recommendedListings = Listing::query()
-            ->with(['images', 'eidsVerification'])
+            ->with(['images', 'eidsVerification', 'user'])
             ->published()
             ->orderByDesc('is_featured')
             ->latest()
@@ -89,10 +89,10 @@ class ListingController extends Controller
     {
         abort_unless(Listing::query()->published()->whereKey($listing->getKey())->exists(), 404);
 
-        $listing->load(['images', 'eidsVerification', 'businessProfile', 'user.businessProfile']);
+        $listing->load(['images', 'eidsVerification', 'businessProfile', 'user.businessProfile', 'assignedConsultant']);
 
         $similarListings = Listing::query()
-            ->with(['images', 'eidsVerification'])
+            ->with(['images', 'eidsVerification', 'user'])
             ->published()
             ->where('id', '!=', $listing->getKey())
             ->when($listing->category, fn ($query) => $query->where('category', $listing->category))
@@ -103,7 +103,7 @@ class ListingController extends Controller
 
         if ($similarListings->count() < 3) {
             $additionalListings = Listing::query()
-                ->with(['images', 'eidsVerification'])
+                ->with(['images', 'eidsVerification', 'user'])
                 ->published()
                 ->where('id', '!=', $listing->getKey())
                 ->whereNotIn('id', $similarListings->modelKeys())

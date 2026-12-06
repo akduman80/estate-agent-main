@@ -6,7 +6,6 @@ use App\Enums\AccountStatus;
 use App\Enums\BusinessApprovalStatus;
 use App\Enums\UserRole;
 use App\Mail\ApprovalRequestedMail;
-use App\Models\AgentConsultant;
 use App\Models\Listing;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
@@ -143,12 +142,8 @@ class ListingPublicationService
             return true;
         }
 
+        // Danışman kuralı süre sistemiyle ortaktır: atanmış ilan ya da (atama yoksa) kendi girdiği ilan.
         return $user->role === UserRole::CONSULTANT
-            && $listing->created_by_id === $user->id
-            && AgentConsultant::query()
-                ->where('agent_id', $listing->user_id)
-                ->where('consultant_id', $user->id)
-                ->where('status', 'active')
-                ->exists();
+            && app(ListingLifecycleService::class)->canManage($listing, $user);
     }
 }

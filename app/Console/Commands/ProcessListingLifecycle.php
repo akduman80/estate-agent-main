@@ -94,7 +94,7 @@ class ProcessListingLifecycle extends Command
                 ->where('expires_at', '>', now())->where('expires_at', '<=', now()->addDays(3)),
             'expired' => $service->eligible(Listing::where('publication_status', 'expired'))->whereNotNull('expired_at'),
             'before_deletion' => $service->eligible(Listing::where('publication_status', 'expired'))->whereNotNull('expired_at')
-                ->where('expired_at', '<=', now()->subDays(config('listings.renewal_grace_days') - 1)),
+                ->where('expired_at', '<=', now()->subDays(config('listings.renewal_grace_days') - 2)),
         ];
         foreach ($candidates as $kind => $query) {
             $query->eachById(function (Listing $listing) use ($kind): void {
@@ -109,6 +109,8 @@ class ProcessListingLifecycle extends Command
                             return;
                         }
                         if (! $current->user?->email) {
+                            \Illuminate\Support\Facades\Log::warning('listing_lifecycle_notice_skipped', ['listing_id' => $current->id, 'kind' => $kind, 'reason' => 'ilan sahibinin e-posta adresi yok']);
+
                             return;
                         }
                         $current->user->notify(new ListingLifecycleNotification($current, $kind));

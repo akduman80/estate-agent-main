@@ -45,6 +45,8 @@ class User extends Authenticatable implements FilamentUser
         'name',
         'first_name',
         'last_name',
+        'title',
+        'photo_path',
         'email',
         'phone',
         'phone_verified_at',
@@ -132,6 +134,30 @@ class User extends Authenticatable implements FilamentUser
     public function isActive(): bool
     {
         return $this->account_status === AccountStatus::ACTIVE;
+    }
+
+    /** Ziyade Emlak'a (supervisor hesabına) bağlı danışman. Pasif danışman da bağlı sayılır. */
+    public function isZiyadeConsultant(): bool
+    {
+        return $this->role === UserRole::CONSULTANT
+            && $this->consultantAssignments()
+                ->where('status', 'active')
+                ->whereHas('agent', fn ($query) => $query->where('role', UserRole::SUPERVISOR->value))
+                ->exists();
+    }
+
+    public static function ziyadeConsultants()
+    {
+        return static::query()
+            ->where('role', UserRole::CONSULTANT->value)
+            ->whereHas('consultantAssignments', fn ($query) => $query
+                ->where('status', 'active')
+                ->whereHas('agent', fn ($agent) => $agent->where('role', UserRole::SUPERVISOR->value)));
+    }
+
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->photo_path) : null;
     }
 
     // Panel Erişim Kontrolü

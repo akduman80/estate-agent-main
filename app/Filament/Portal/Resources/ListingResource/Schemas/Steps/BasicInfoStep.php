@@ -22,6 +22,20 @@ use Illuminate\Support\HtmlString;
 
 class BasicInfoStep
 {
+    /** Ziyade Emlak ilanına danışman atama alanı (yalnız supervisor ve Ziyade Emlak ilanında görünür). */
+    public static function assignedConsultantField(): Select
+    {
+        return Select::make('assigned_consultant_id')
+            ->label('Ziyade Emlak danışmanı')
+            ->helperText('İlan sayfasında danışmanın adı, fotoğrafı ve telefonu görünür. Boş bırakılırsa 0530 360 77 69 gösterilir.')
+            ->options(fn (): array => \App\Filament\Portal\Resources\ListingResource::ziyadeConsultantOptions())
+            ->placeholder('Danışman atanmadı')
+            ->searchable()
+            ->visible(fn (Get $get, ?Listing $record): bool => auth()->user()?->role === UserRole::SUPERVISOR
+                && User::query()->whereKey($get('user_id') ?: $record?->user_id)->where('role', UserRole::SUPERVISOR->value)->exists())
+            ->columnSpanFull();
+    }
+
     public static function make(): Wizard\Step
     {
         return Wizard\Step::make('Temel Bilgiler')
@@ -39,6 +53,7 @@ class BasicInfoStep
                     ->disabled(fn (?Listing $record): bool => (bool) $record?->exists)
                     ->required(fn (): bool => auth()->user()?->role === UserRole::SUPERVISOR)
                     ->extraAttributes(['class' => 'listing-owner-select'])
+                    ->live()
                     ->columnSpanFull(),
 
                 Select::make('owner_agent_id')
@@ -48,7 +63,7 @@ class BasicInfoStep
                         ->where('status', 'active')
                         ->with('agent')
                         ->get()
-                        ->pluck('agent.name', 'agent.id')
+                        ->mapWithKeys(fn (AgentConsultant $link): array => [$link->agent->id => $link->agent->role === UserRole::SUPERVISOR ? 'Ziyade Emlak' : $link->agent->name])
                         ->all())
                     ->visible(fn (): bool => auth()->user()?->role === UserRole::CONSULTANT)
                     ->required(fn (): bool => auth()->user()?->role === UserRole::CONSULTANT)

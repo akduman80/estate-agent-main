@@ -51,16 +51,7 @@ class ListingStats extends BaseWidget
 
     private function listingQuery(): Builder
     {
-        $query = Listing::query();
-        $user = auth()->user();
-
-        if ($user && in_array($user->role, [UserRole::AGENT, UserRole::INDIVIDUAL], true)) {
-            $query->where('user_id', $user->getKey());
-        }
-
-        if ($user?->role === UserRole::CONSULTANT) {
-            $query->where('created_by_id', $user->getKey());
-        }
+        $query = \App\Filament\Portal\Resources\ListingResource::getEloquentQuery();
 
         return $query;
     }

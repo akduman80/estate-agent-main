@@ -40,7 +40,7 @@ class ListingFormSchema
         return [
             View::make('filament.listing-form-guide')->columnSpanFull(),
             $section('Kategori ve işlem türü', [
-                $basic[0], $basic[1],
+                $basic[0], $basic[1], BasicInfoStep::assignedConsultantField(),
                 View::make('filament.listing-quick-categories'),
                 Select::make('category_group')->label('Ana kategori')->options(array_combine(array_keys(ListingCategories::groups()), array_keys(ListingCategories::groups())))
                     ->dehydrated(false)->live()->searchable()

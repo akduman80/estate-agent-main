@@ -67,5 +67,33 @@
                 </div>
             </div>
         </section>
+
+        @php
+            $ziyadeConsultants = \App\Models\User::ziyadeConsultants()
+                ->where('account_status', \App\Enums\AccountStatus::ACTIVE->value)
+                ->orderBy('name')->get(['id', 'name', 'title', 'phone', 'photo_path']);
+        @endphp
+        @if($ziyadeConsultants->isNotEmpty())
+            <section id="danismanlarimiz" class="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8" data-ziyade-consultants>
+                <p class="text-xs font-bold uppercase tracking-widest text-orange-500">Ziyade Emlak</p>
+                <h2 class="mt-2 text-2xl font-extrabold text-blue-950">Danışmanlarımız</h2>
+                <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                    @foreach($ziyadeConsultants as $consultant)
+                        <article class="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm">
+                            @if($consultant->photoUrl())
+                                <img src="{{ $consultant->photoUrl() }}" alt="{{ $consultant->name }}" class="mx-auto h-24 w-24 rounded-full object-cover" loading="lazy">
+                            @else
+                                <span class="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-orange-50 text-3xl text-orange-500"><i class="fa-solid fa-user-tie" aria-hidden="true"></i></span>
+                            @endif
+                            <h3 class="mt-4 text-base font-extrabold text-blue-950">{{ $consultant->name }}</h3>
+                            <p class="text-xs text-slate-500">{{ $consultant->title ?: 'Gayrimenkul Danışmanı' }}</p>
+                            @if($consultant->phone)
+                                <a href="tel:{{ preg_replace('/[^0-9+]/', '', $consultant->phone) }}" class="mt-3 inline-flex items-center gap-2 text-sm font-bold text-orange-600 hover:text-orange-700"><i class="fa-solid fa-phone" aria-hidden="true"></i>{{ $consultant->phone }}</a>
+                            @endif
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @endif
     </main>
 </x-layouts.modern>

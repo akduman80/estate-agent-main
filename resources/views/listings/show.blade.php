@@ -22,6 +22,13 @@
     $details['latitude'] ??= $listing->latitude;
     $details['longitude'] ??= $listing->longitude;
     $contactPhone = !empty($details['hide_phone']) ? null : ($profile?->business_phone ?: $listing->user?->phone ?: (\App\Models\Setting::get('site_phone', '0530 360 77 69') ?: '0530 360 77 69'));
+    // Ziyade Emlak ilanı: logo + ad, atanmış (aktif) danışman varsa onun bilgileri; yoksa 0530 360 77 69.
+    $isZiyadeListing = $listing->hasUnlimitedTerm();
+    $ziyadeConsultant = $isZiyadeListing && $listing->assignedConsultant?->isActive() ? $listing->assignedConsultant : null;
+    if ($isZiyadeListing) {
+        $contactName = 'Ziyade Emlak';
+        $contactPhone = !empty($details['hide_phone']) ? null : ($ziyadeConsultant?->phone ?: '0530 360 77 69');
+    }
     $phoneHref = preg_replace('/[^0-9+]/', '', (string) $contactPhone);
     $whatsappNumber = preg_replace('/\D/', '', (string) $contactPhone);
     $whatsappNumber = str_starts_with($whatsappNumber, '0') ? '90'.substr($whatsappNumber, 1) : $whatsappNumber;
@@ -110,6 +117,14 @@
                 <div class="shrink-0 lg:text-right">
                     <div class="text-3xl font-extrabold text-orange-400">{{ \App\Support\ListingDecimal::format($listing->price) }} {{ $currency }}</div>
                     <p class="mt-1 text-xs text-slate-400">İlan No: {{ str_pad((string) $listing->getKey(), 8, '0', STR_PAD_LEFT) }}</p>
+                    @php($headerTerm = \App\Support\ListingTerm::for($listing))
+                    <dl class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-300 lg:justify-end" data-listing-term="{{ $headerTerm['state'] }}">
+                        <div><dt class="inline">Yayın:</dt> <dd class="inline font-semibold text-white">{{ \App\Support\ListingTerm::date($headerTerm['published_at']) }}</dd></div>
+                        <div><dt class="inline">Bitiş:</dt> <dd class="inline font-semibold text-white">{{ $headerTerm['unlimited'] ? 'Süresiz' : \App\Support\ListingTerm::date($headerTerm['expires_at']) }}</dd></div>
+                        @unless($headerTerm['unlimited'])
+                            <div><dd @class(['inline font-bold', 'text-red-400' => $headerTerm['tone'] === 'danger', 'text-orange-400' => $headerTerm['tone'] === 'warning', 'text-emerald-300' => in_array($headerTerm['tone'], ['normal', 'neutral'], true)])>{{ $headerTerm['label'] }}</dd></div>
+                        @endunless
+                    </dl>
                 </div>
             </div>
         </section>
@@ -194,7 +209,27 @@
                 <aside class="space-y-5 lg:sticky lg:top-28 lg:self-start">
                     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <p class="text-xs font-bold uppercase tracking-wider text-orange-500">İlan sahibi</p>
-                        <h2 class="mt-2 text-xl font-extrabold text-blue-950">{{ $contactName }}</h2>
+                        @if($isZiyadeListing)
+                            <div class="mt-2 flex items-center gap-3" data-ziyade-contact>
+                                <img src="{{ app(\App\Services\SiteLogoService::class)->url('fe-assets/assets/img/zydemlak-logo-transparent.png') }}" alt="Ziyade Emlak" class="h-12 w-auto max-w-28 object-contain">
+                                <h2 class="text-xl font-extrabold text-blue-950">{{ $contactName }}</h2>
+                            </div>
+                            @if($ziyadeConsultant)
+                                <div class="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3" data-listing-consultant>
+                                    @if($ziyadeConsultant->photoUrl())
+                                        <img src="{{ $ziyadeConsultant->photoUrl() }}" alt="{{ $ziyadeConsultant->name }}" class="h-14 w-14 shrink-0 rounded-full object-cover" loading="lazy">
+                                    @else
+                                        <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xl text-orange-500"><i class="fa-solid fa-user-tie" aria-hidden="true"></i></span>
+                                    @endif
+                                    <div class="min-w-0">
+                                        <p class="font-bold text-blue-950">{{ $ziyadeConsultant->name }}</p>
+                                        <p class="text-xs text-slate-500">{{ $ziyadeConsultant->title ?: 'Gayrimenkul Danışmanı' }}</p>
+                                    </div>
+                                </div>
+                            @endif
+                        @else
+                            <h2 class="mt-2 text-xl font-extrabold text-blue-950">{{ $contactName }}</h2>
+                        @endif
                         @if($profile?->license_number)
                             <p class="mt-1 text-xs text-slate-500">Yetki belgesi: {{ $profile->license_number }}</p>
                         @endif

@@ -56,7 +56,7 @@ class PropertySearch extends Component
     public function render()
     {
         $listings = Listing::query()
-            ->with(['images', 'eidsVerification'])
+            ->with(['images', 'eidsVerification', 'user'])
             ->published()
             ->when($this->search, fn ($q) => $q->where('title', 'like', "%{$this->search}%"))
             ->when($this->city_id, fn ($q) => $q->where('city_id', $this->city_id))
