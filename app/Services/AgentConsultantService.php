@@ -55,6 +55,43 @@ class AgentConsultantService
         });
     }
 
+    /**
+     * Mevcut bireysel üyeyi Ziyade Emlak danışmanı yapar. Güvenlik için yalnız ilanı ve işletme kaydı
+     * olmayan aktif bireysel üyeler dönüştürülür; giriş bilgileri (e-posta/şifre/telefon) aynen kalır.
+     */
+    public function promoteMemberToZiyade(User $supervisor, User $member, ?string $title = null): User
+    {
+        abort_unless($supervisor->role === UserRole::SUPERVISOR && $supervisor->isActive(), 403);
+
+        return DB::transaction(function () use ($supervisor, $member, $title): User {
+            $member = User::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
+            if (! static::promotableMembers()->whereKey($member->id)->exists()) {
+                throw ValidationException::withMessages(['member' => 'Yalnızca ilanı ve işletme kaydı olmayan aktif bireysel üyeler danışman yapılabilir.']);
+            }
+
+            $member->forceFill([
+                'role' => UserRole::CONSULTANT,
+                'title' => trim((string) $title) ?: $member->title,
+            ])->save();
+
+            AgentConsultant::updateOrCreate(
+                ['agent_id' => $supervisor->id, 'consultant_id' => $member->id],
+                ['status' => 'active', 'assigned_at' => now(), 'revoked_at' => null],
+            );
+
+            return $member->refresh();
+        });
+    }
+
+    public static function promotableMembers()
+    {
+        return User::query()
+            ->where('role', UserRole::INDIVIDUAL->value)
+            ->where('account_status', AccountStatus::ACTIVE->value)
+            ->whereDoesntHave('listings')
+            ->whereDoesntHave('businessProfile');
+    }
+
     /** Yalnız Ziyade Emlak ilanlarına (sahibi supervisor) Ziyade Emlak danışmanı atanabilir. */
     public function guardListingAssignment(\App\Models\Listing $listing): void
     {

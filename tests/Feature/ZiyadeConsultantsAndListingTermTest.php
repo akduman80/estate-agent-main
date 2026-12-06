@@ -216,6 +216,32 @@ class ZiyadeConsultantsAndListingTermTest extends TestCase
         $this->assertNull($listing->refresh()->assigned_consultant_id, 'İlan silinmez; danışman bağlantısı boşalır.');
     }
 
+    public function test_existing_member_without_listings_can_be_made_ziyade_consultant(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs($this->ziyade);
+        $member = $this->owner();
+        $member->forceFill(['name' => 'Murat Çelik', 'phone' => '5554443322'])->save();
+        $withListing = $this->owner();
+        $this->listing($withListing);
+
+        $this->assertTrue(AgentConsultantService::promotableMembers()->whereKey($member->id)->exists());
+        $this->assertFalse(AgentConsultantService::promotableMembers()->whereKey($withListing->id)->exists());
+
+        Livewire::test(ConsultantResource\Pages\ListConsultants::class)
+            ->callAction('promoteMember', ['member_id' => $member->id, 'title' => 'Gayrimenkul Danışmanı'])
+            ->assertHasNoActionErrors();
+
+        $member->refresh();
+        $this->assertSame(UserRole::CONSULTANT, $member->role);
+        $this->assertSame('Gayrimenkul Danışmanı', $member->title);
+        $this->assertTrue($member->isZiyadeConsultant());
+        Livewire::test(ConsultantResource\Pages\ListConsultants::class)->assertSee('Murat Çelik');
+
+        $this->expectException(ValidationException::class);
+        app(AgentConsultantService::class)->promoteMemberToZiyade($this->ziyade, $withListing);
+    }
+
     public function test_consultant_cannot_be_assigned_to_non_ziyade_listing(): void
     {
         $listing = $this->published($this->owner());
