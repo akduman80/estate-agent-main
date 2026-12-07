@@ -127,7 +127,8 @@ class CreateListing extends CreateRecord
         $data['user_id'] = $owner->id;
         $data['created_by_id'] = $authenticatedUser->id;
         $data['assigned_consultant_id'] = match (true) {
-            $authenticatedUser->role === UserRole::CONSULTANT && $owner->role === UserRole::SUPERVISOR => $authenticatedUser->id,
+            // Danışmanın işletme adına girdiği ilan: sahibi işletme, ilgilenen danışman kendisi.
+            $authenticatedUser->role === UserRole::CONSULTANT && in_array($owner->role, [UserRole::SUPERVISOR, UserRole::AGENT], true) => $authenticatedUser->id,
             $authenticatedUser->role === UserRole::SUPERVISOR && $owner->role === UserRole::SUPERVISOR => ($data['assigned_consultant_id'] ?? null) ?: null,
             default => null,
         };

@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('listings:lifecycle')->dailyAt('03:10')->timezone('Europe/Istanbul')
     ->name('listing-lifecycle')->withoutOverlapping(1440);
 
+// 7 günü dolan danışmanlık taleplerini "Süresi doldu" olarak işaretler (eşleşen/eşleşmeyen aynı).
+Schedule::call(fn () => app(\App\Services\ConsultantMembershipService::class)->expireRequests())
+    ->hourly()->name('consultant-requests-expire')->withoutOverlapping(60);
+
 Artisan::command('mobile-drafts:key {email} {--name=Telefon} {--revoke}', function (): void {
     $user = \App\Models\User::where('email', $this->argument('email'))->firstOrFail();
     $name = (string) $this->option('name');

@@ -13,6 +13,10 @@ class AgentConsultantService
 {
     public const MAX_ACTIVE_CONSULTANTS = 3;
 
+    /**
+     * Eski hesap açarak danışman ekleme. Arayüzden kaldırıldı (yeni danışmanlar yalnız Bireysel üyelikten
+     * gelir: ConsultantMembershipService); mevcut kayıtlar ve testler için korunur.
+     */
     public function create(User $agent, array $data): User
     {
         // Ziyade Emlak (supervisor) de danışman ekleyebilir; Ziyade Emlak için danışman sayısı sınırı yoktur.
@@ -56,43 +60,9 @@ class AgentConsultantService
     }
 
     /**
-     * Mevcut bireysel üyeyi Ziyade Emlak danışmanı yapar. Güvenlik için yalnız ilanı ve işletme kaydı
-     * olmayan aktif bireysel üyeler dönüştürülür; giriş bilgileri (e-posta/şifre/telefon) aynen kalır.
+     * İlana yalnız ilan sahibi işletmenin aktif danışmanı atanabilir: Ziyade Emlak ilanına Ziyade Emlak
+     * danışmanı, emlak işletmesi ilanına o işletmenin danışmanı. Bireysel ilanlara danışman atanmaz.
      */
-    public function promoteMemberToZiyade(User $supervisor, User $member, ?string $title = null): User
-    {
-        abort_unless($supervisor->role === UserRole::SUPERVISOR && $supervisor->isActive(), 403);
-
-        return DB::transaction(function () use ($supervisor, $member, $title): User {
-            $member = User::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
-            if (! static::promotableMembers()->whereKey($member->id)->exists()) {
-                throw ValidationException::withMessages(['member' => 'Yalnızca ilanı ve işletme kaydı olmayan aktif bireysel üyeler danışman yapılabilir.']);
-            }
-
-            $member->forceFill([
-                'role' => UserRole::CONSULTANT,
-                'title' => trim((string) $title) ?: $member->title,
-            ])->save();
-
-            AgentConsultant::updateOrCreate(
-                ['agent_id' => $supervisor->id, 'consultant_id' => $member->id],
-                ['status' => 'active', 'assigned_at' => now(), 'revoked_at' => null],
-            );
-
-            return $member->refresh();
-        });
-    }
-
-    public static function promotableMembers()
-    {
-        return User::query()
-            ->where('role', UserRole::INDIVIDUAL->value)
-            ->where('account_status', AccountStatus::ACTIVE->value)
-            ->whereDoesntHave('listings')
-            ->whereDoesntHave('businessProfile');
-    }
-
-    /** Yalnız Ziyade Emlak ilanlarına (sahibi supervisor) Ziyade Emlak danışmanı atanabilir. */
     public function guardListingAssignment(\App\Models\Listing $listing): void
     {
         if (! $listing->isDirty('assigned_consultant_id') || $listing->assigned_consultant_id === null) {
@@ -100,9 +70,13 @@ class AgentConsultantService
         }
 
         $consultant = User::find($listing->assigned_consultant_id);
-        if (! $listing->isZiyadeListing() || ! $consultant?->isZiyadeConsultant()) {
+        $allowed = $listing->isZiyadeListing()
+            ? (bool) $consultant?->isZiyadeConsultant()
+            : (bool) $consultant?->isActiveConsultantOf((int) $listing->user_id);
+
+        if (! $allowed) {
             throw ValidationException::withMessages([
-                'assigned_consultant_id' => 'Yalnızca Ziyade Emlak ilanlarına Ziyade Emlak danışmanı atanabilir.',
+                'assigned_consultant_id' => 'İlana yalnızca ilan sahibi işletmenin danışmanı atanabilir.',
             ]);
         }
     }
@@ -117,32 +91,5 @@ class AgentConsultantService
                 ->where('consultant_id', $consultant->id)
                 ->where('status', 'active')
                 ->exists();
-    }
-
-    public function assign(User $agent, User $consultant): AgentConsultant
-    {
-        abort_unless($agent->role === UserRole::AGENT && $consultant->role === UserRole::CONSULTANT, 403);
-
-        return DB::transaction(function () use ($agent, $consultant): AgentConsultant {
-            $existing = AgentConsultant::query()
-                ->where('agent_id', $agent->id)
-                ->where('consultant_id', $consultant->id)
-                ->lockForUpdate()
-                ->first();
-
-            if ($existing?->status === 'active') {
-                throw ValidationException::withMessages(['consultant' => 'Bu danışman zaten bu agent’a bağlı.']);
-            }
-
-            $count = AgentConsultant::query()->where('agent_id', $agent->id)->where('status', 'active')->lockForUpdate()->count();
-            if ($count >= self::MAX_ACTIVE_CONSULTANTS) {
-                throw ValidationException::withMessages(['agent' => 'Bir agent en fazla 3 aktif danışmana sahip olabilir.']);
-            }
-
-            return AgentConsultant::updateOrCreate(
-                ['agent_id' => $agent->id, 'consultant_id' => $consultant->id],
-                ['status' => 'active', 'assigned_at' => now(), 'revoked_at' => null],
-            );
-        });
     }
 }

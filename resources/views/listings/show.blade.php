@@ -24,7 +24,8 @@
     $contactPhone = !empty($details['hide_phone']) ? null : ($profile?->business_phone ?: $listing->user?->phone ?: (\App\Models\Setting::get('site_phone', '0530 360 77 69') ?: '0530 360 77 69'));
     // Ziyade Emlak ilanı: logo + ad, atanmış (aktif) danışman varsa onun bilgileri; yoksa 0530 360 77 69.
     $isZiyadeListing = $listing->hasUnlimitedTerm();
-    $ziyadeConsultant = $isZiyadeListing && $listing->assignedConsultant?->isActive() ? $listing->assignedConsultant : null;
+    // Ayrılan/çıkarılan/başka işletmeye geçen danışmanın bilgisi gösterilmez; işletmenin bilgileri görünür.
+    $ziyadeConsultant = $isZiyadeListing && $listing->assignedConsultant?->isActive() && $listing->assignedConsultant->isZiyadeConsultant() ? $listing->assignedConsultant : null;
     if ($isZiyadeListing) {
         $contactName = 'Ziyade Emlak';
         $contactPhone = !empty($details['hide_phone']) ? null : ($ziyadeConsultant?->phone ?: '0530 360 77 69');

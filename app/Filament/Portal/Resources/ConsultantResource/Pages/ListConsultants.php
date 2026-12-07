@@ -2,43 +2,45 @@
 
 namespace App\Filament\Portal\Resources\ConsultantResource\Pages;
 
+use App\Enums\UserRole;
+use App\Filament\Portal\Resources\ConsultantRequestResource;
 use App\Filament\Portal\Resources\ConsultantResource;
-use App\Models\User;
-use App\Services\AgentConsultantService;
+use App\Filament\Resources\AgentConsultantResource;
 use Filament\Actions;
-use Filament\Forms;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\RedirectResponse;
 
 class ListConsultants extends ListRecords
 {
     protected static string $resource = ConsultantResource::class;
 
+    public function mount(): void
+    {
+        // Eski "Ziyade Emlak Danışmanları" adresi: tek listeye yönlendir (yalnız admin açabilir).
+        if (auth()->user()?->role === UserRole::SUPERVISOR) {
+            throw new HttpResponseException(new RedirectResponse(AgentConsultantResource::getUrl('index', panel: 'admin')));
+        }
+
+        parent::mount();
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make()->label('Danışman Ekle'),
-            Actions\Action::make('promoteMember')
-                ->label('Mevcut üyeyi danışman yap')
+            Actions\Action::make('requestConsultant')
+                ->label('Danışman ekle')
                 ->icon('heroicon-o-user-plus')
+                ->modalHeading('Danışman ekle')
+                ->modalDescription('Sitede Bireysel üyeliği olan kişinin bilgilerini girin. Bilgiler eşleşirse kişiye onay talebi gider; kabul ederse danışmanınız olur. Talep 7 gün geçerlidir.')
+                ->modalSubmitActionLabel('Talep gönder')
+                ->form(ConsultantResource::requestFormSchema())
+                ->action(fn (array $data) => ConsultantResource::sendRequest($data)),
+            Actions\Action::make('requests')
+                ->label('Danışman talepleri')
                 ->color('gray')
-                ->visible(fn (): bool => ConsultantResource::isZiyade())
-                ->modalHeading('Mevcut üyeyi Ziyade Emlak danışmanı yap')
-                ->modalDescription('Üyenin e-posta, şifre ve telefonu aynen kalır; girişte SMS kodu kullanır. Yalnızca ilanı ve işletme kaydı olmayan aktif bireysel üyeler listelenir.')
-                ->form([
-                    Forms\Components\Select::make('member_id')
-                        ->label('Üye')
-                        ->options(fn (): array => AgentConsultantService::promotableMembers()->orderBy('name')->get()
-                            ->mapWithKeys(fn (User $user): array => [$user->id => $user->name.' — '.$user->email])->all())
-                        ->searchable()
-                        ->required(),
-                    Forms\Components\TextInput::make('title')->label('Unvan')->placeholder('Örn: Gayrimenkul Danışmanı')->maxLength(120),
-                ])
-                ->action(function (array $data): void {
-                    $member = User::findOrFail($data['member_id']);
-                    app(AgentConsultantService::class)->promoteMemberToZiyade(auth()->user(), $member, $data['title'] ?? null);
-                    Notification::make()->success()->title($member->name.' Ziyade Emlak danışmanı yapıldı')->send();
-                }),
+                ->icon('heroicon-o-inbox-arrow-down')
+                ->url(fn (): string => ConsultantRequestResource::getUrl('index')),
         ];
     }
 }

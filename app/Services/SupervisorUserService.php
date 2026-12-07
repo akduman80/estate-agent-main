@@ -22,6 +22,10 @@ class SupervisorUserService
             $attributes = $this->userAttributes($data);
             $role = $attributes['role'];
 
+            if ($role === UserRole::CONSULTANT->value) {
+                throw ValidationException::withMessages(['role' => 'Danışman yalnız mevcut Bireysel üyenin düzenleme ekranından atanabilir.']);
+            }
+
             if (blank($attributes['password'] ?? null)) {
                 throw ValidationException::withMessages(['password' => 'Şifre alanı zorunludur.']);
             }
@@ -44,6 +48,11 @@ class SupervisorUserService
         return DB::transaction(function () use ($user, $data): User {
             $attributes = $this->userAttributes($data, $user);
             $role = $attributes['role'];
+
+            // Danışmanlığa geçiş/çıkış yalnız ConsultantMembershipService ile yapılır (bağlantı ve kayıt tutulur).
+            if (($role === UserRole::CONSULTANT->value) !== ($user->role === UserRole::CONSULTANT)) {
+                throw ValidationException::withMessages(['role' => 'Danışman ataması ve çıkarma işlemi işletme bağlantısıyla birlikte yapılmalıdır.']);
+            }
 
             $this->guardLastSupervisor($user, $attributes);
             $this->applyIdentityNumber($attributes, $data, $role, $user);
@@ -92,6 +101,8 @@ class SupervisorUserService
         $emailVerified = (bool) ($data['email_verified'] ?? false);
         $phoneVerified = (bool) ($data['phone_verified'] ?? false);
         $isMember = in_array($role, [UserRole::INDIVIDUAL, UserRole::AGENT], true);
+        // Danışman, Bireysel üyelikten gelir: konum, telefon doğrulaması ve iki aşamalı giriş korunur.
+        $isConsultant = $role === UserRole::CONSULTANT;
         $email = mb_strtolower(trim((string) ($data['email'] ?? '')));
 
         Validator::make([
@@ -132,15 +143,15 @@ class SupervisorUserService
             'role' => $role->value,
             'account_status' => $status->value,
             'password' => $data['password'] ?? null,
-            'city' => $isMember ? ($data['city'] ?? null) : null,
-            'district' => $isMember ? ($data['district'] ?? null) : null,
-            'neighborhood' => $isMember ? ($data['neighborhood'] ?? null) : null,
+            'city' => $isMember ? ($data['city'] ?? null) : ($isConsultant ? ($data['city'] ?? $user?->city) : null),
+            'district' => $isMember ? ($data['district'] ?? null) : ($isConsultant ? ($data['district'] ?? $user?->district) : null),
+            'neighborhood' => $isMember ? ($data['neighborhood'] ?? null) : ($isConsultant ? ($data['neighborhood'] ?? $user?->neighborhood) : null),
             'listing_limit_override' => $isMember && filled($data['listing_limit_override'] ?? null)
                 ? (int) $data['listing_limit_override']
-                : null,
+                : ($isConsultant ? $user?->listing_limit_override : null),
             'email_verified_at' => $emailVerified ? ($user?->email_verified_at ?? now()) : null,
-            'phone_verified_at' => $isMember && $phoneVerified ? ($user?->phone_verified_at ?? now()) : null,
-            'two_factor_enabled' => $isMember && (bool) ($data['two_factor_enabled'] ?? false),
+            'phone_verified_at' => ($isMember || $isConsultant) && $phoneVerified ? ($user?->phone_verified_at ?? now()) : null,
+            'two_factor_enabled' => ($isMember || $isConsultant) && (bool) ($data['two_factor_enabled'] ?? false),
         ];
     }
 

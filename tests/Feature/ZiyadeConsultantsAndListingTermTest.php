@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\AccountStatus;
 use App\Enums\UserRole;
 use App\Filament\Portal\Resources\ConsultantResource;
+use App\Filament\Resources\AgentConsultantResource;
+use App\Models\AgentConsultant;
 use App\Filament\Portal\Resources\ListingResource;
 use App\Filament\Portal\Resources\ListingResource\Pages\CreateListing;
 use App\Filament\Portal\Resources\ListingResource\Pages\ListListings;
@@ -38,6 +40,7 @@ class ZiyadeConsultantsAndListingTermTest extends TestCase
         $this->lifecycleSetUp();
         $this->artisan('listings:initialize-lifecycle')->assertSuccessful();
         $this->ziyade = $this->user(UserRole::SUPERVISOR, 'ziyade@example.test');
+        $this->ziyade->forceFill(['is_admin' => true])->save();
         $this->secondSupervisor = $this->user(UserRole::SUPERVISOR, 'ikinci-admin@example.test');
     }
 
@@ -162,8 +165,8 @@ class ZiyadeConsultantsAndListingTermTest extends TestCase
         $this->assertTrue($first->isZiyadeConsultant());
 
         $this->actingAs($this->ziyade);
-        $this->assertTrue(ConsultantResource::canAccess());
-        $this->assertCount(4, ConsultantResource::getEloquentQuery()->get());
+        $this->assertTrue(AgentConsultantResource::canAccess());
+        $this->assertCount(4, AgentConsultantResource::getEloquentQuery()->where('agent_id', $this->ziyade->id)->get());
 
         $listing = $this->published($this->ziyade, ['assigned_consultant_id' => $first->id]);
         $button = 'href="tel:05303607769" class="flex w-full';
@@ -183,27 +186,22 @@ class ZiyadeConsultantsAndListingTermTest extends TestCase
         $this->get(route('listings.show', $listing->slug))->assertSee($button, false)->assertDontSee($consultants[1]->name);
     }
 
-    public function test_admin_consultant_forms_create_edit_deactivate_assign_and_delete(): void
+    public function test_admin_consultant_forms_edit_deactivate_assign_and_remove(): void
     {
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $this->actingAs($this->ziyade);
+        $consultant = $this->consultant('mehmet@example.test');
+        $link = AgentConsultant::where('consultant_id', $consultant->id)->firstOrFail();
 
-        Livewire::test(ConsultantResource\Pages\CreateConsultant::class)
-            ->fillForm(['first_name' => 'Mehmet', 'last_name' => 'Yılmaz', 'title' => 'Kıdemli Danışman',
-                'email' => 'mehmet@example.test', 'phone' => '5551112233', 'password' => 'StrongPassword1'])
-            ->call('create')->assertHasNoFormErrors();
-        $consultant = User::where('email', 'mehmet@example.test')->firstOrFail();
-        $this->assertSame(UserRole::CONSULTANT, $consultant->role);
-        $this->assertSame('Kıdemli Danışman', $consultant->title);
+        Livewire::test(AgentConsultantResource\Pages\EditAgentConsultant::class, ['record' => $link->getRouteKey()])
+            ->fillForm(['first_name' => 'Mehmet', 'last_name' => 'Yılmaz', 'title' => 'Bölge Müdürü'])->call('save')->assertHasNoFormErrors();
+        $consultant->refresh();
+        $this->assertSame('Bölge Müdürü', $consultant->title);
+        $this->assertSame('Mehmet Yılmaz', $consultant->name);
         $this->assertTrue(Hash::check('StrongPassword1', $consultant->password));
 
-        Livewire::test(ConsultantResource\Pages\EditConsultant::class, ['record' => $consultant->id])
-            ->fillForm(['title' => 'Bölge Müdürü'])->call('save')->assertHasNoFormErrors();
-        $this->assertSame('Bölge Müdürü', $consultant->refresh()->title);
-        $this->assertTrue(Hash::check('StrongPassword1', $consultant->password));
-
-        Livewire::test(ConsultantResource\Pages\ListConsultants::class)->assertSee('Mehmet Yılmaz')
-            ->callTableAction('toggleActive', $consultant);
+        Livewire::test(AgentConsultantResource\Pages\ListAgentConsultants::class)->assertSee('Mehmet Yılmaz')->assertSee('Ziyade Emlak')
+            ->callTableAction('toggleActive', $link);
         $this->assertSame(AccountStatus::SUSPENDED, $consultant->refresh()->account_status);
         $consultant->forceFill(['account_status' => AccountStatus::ACTIVE])->save();
 
@@ -211,38 +209,15 @@ class ZiyadeConsultantsAndListingTermTest extends TestCase
         Livewire::test(ListListings::class)->callTableAction('assignConsultant', $listing, ['assigned_consultant_id' => $consultant->id]);
         $this->assertSame($consultant->id, $listing->refresh()->assigned_consultant_id);
 
-        Livewire::test(ConsultantResource\Pages\ListConsultants::class)->callTableAction('delete', $consultant);
-        $this->assertNull(User::find($consultant->id));
-        $this->assertNull($listing->refresh()->assigned_consultant_id, 'İlan silinmez; danışman bağlantısı boşalır.');
+        Livewire::test(AgentConsultantResource\Pages\ListAgentConsultants::class)->callTableAction('remove', $link);
+        $consultant->refresh();
+        $this->assertNotNull(User::find($consultant->id), 'Hesap silinmez.');
+        $this->assertSame(UserRole::INDIVIDUAL, $consultant->role);
+        $this->assertNotNull(Listing::find($listing->id), 'İlan işletmede kalır.');
+        $this->get(route('listings.show', $listing->slug))->assertDontSee('data-listing-consultant', false)->assertSee('Ziyade Emlak');
     }
 
-    public function test_existing_member_without_listings_can_be_made_ziyade_consultant(): void
-    {
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
-        $this->actingAs($this->ziyade);
-        $member = $this->owner();
-        $member->forceFill(['name' => 'Murat Çelik', 'phone' => '5554443322'])->save();
-        $withListing = $this->owner();
-        $this->listing($withListing);
-
-        $this->assertTrue(AgentConsultantService::promotableMembers()->whereKey($member->id)->exists());
-        $this->assertFalse(AgentConsultantService::promotableMembers()->whereKey($withListing->id)->exists());
-
-        Livewire::test(ConsultantResource\Pages\ListConsultants::class)
-            ->callAction('promoteMember', ['member_id' => $member->id, 'title' => 'Gayrimenkul Danışmanı'])
-            ->assertHasNoActionErrors();
-
-        $member->refresh();
-        $this->assertSame(UserRole::CONSULTANT, $member->role);
-        $this->assertSame('Gayrimenkul Danışmanı', $member->title);
-        $this->assertTrue($member->isZiyadeConsultant());
-        Livewire::test(ConsultantResource\Pages\ListConsultants::class)->assertSee('Murat Çelik');
-
-        $this->expectException(ValidationException::class);
-        app(AgentConsultantService::class)->promoteMemberToZiyade($this->ziyade, $withListing);
-    }
-
-    public function test_consultant_cannot_be_assigned_to_non_ziyade_listing(): void
+    public function test_consultant_cannot_be_assigned_to_another_owners_listing(): void
     {
         $listing = $this->published($this->owner());
         $this->expectException(ValidationException::class);

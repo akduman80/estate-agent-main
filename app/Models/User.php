@@ -86,6 +86,7 @@ class User extends Authenticatable implements FilamentUser
             'last_two_factor_at' => 'datetime',
             'listing_limit_override' => 'integer',
             'featured_listing_count' => 'integer',
+            'is_admin' => 'boolean',
         ];
     }
 
@@ -153,6 +154,56 @@ class User extends Authenticatable implements FilamentUser
             ->whereHas('consultantAssignments', fn ($query) => $query
                 ->where('status', 'active')
                 ->whereHas('agent', fn ($agent) => $agent->where('role', UserRole::SUPERVISOR->value)));
+    }
+
+    /** Site sahibi admin: rolü supervisor kalır; ayrıca is_admin ile işaretlenir (formdan atanamaz). */
+    public function isAdmin(): bool
+    {
+        return $this->role === UserRole::SUPERVISOR && (bool) $this->is_admin;
+    }
+
+    /** Ziyade Emlak işletmesinin bağlı olduğu hesap: admin (yoksa ilk supervisor). */
+    public static function ziyadeBusinessAccount(): ?self
+    {
+        return static::query()->where('role', UserRole::SUPERVISOR->value)->where('is_admin', true)->orderBy('id')->first()
+            ?? static::query()->where('role', UserRole::SUPERVISOR->value)->orderBy('id')->first();
+    }
+
+    /** Danışman bağlanabilen hesap: emlak işletmesi veya Ziyade Emlak (supervisor). */
+    public function isConsultantBusiness(): bool
+    {
+        return in_array($this->role, [UserRole::AGENT, UserRole::SUPERVISOR], true);
+    }
+
+    /** İşletme adı: Ziyade Emlak, işletme ticari unvanı veya hesap adı. */
+    public function businessDisplayName(): string
+    {
+        if ($this->role === UserRole::SUPERVISOR) {
+            return (string) config('consultants.ziyade_name', 'Ziyade Emlak');
+        }
+
+        return $this->businessProfile?->office_name ?: (string) $this->name;
+    }
+
+    /** Danışmanın şu an aktif olarak bağlı olduğu işletme hesabı. */
+    public function activeBusiness(): ?self
+    {
+        return $this->consultantAssignments()->where('status', 'active')->with('agent.businessProfile')->latest('assigned_at')->first()?->agent;
+    }
+
+    public function isActiveConsultantOf(int|self|null $business): bool
+    {
+        $businessId = $business instanceof self ? $business->id : $business;
+
+        return $businessId !== null
+            && $this->role === UserRole::CONSULTANT
+            && $this->consultantAssignments()->where('agent_id', $businessId)->where('status', 'active')->exists();
+    }
+
+    /** Danışman formla açılmış ve kişi kendi telefonunu doğrulamamışsa "Üyeliği yok" sayılır (yalnız admin görür). */
+    public function hasNoMembership(): bool
+    {
+        return $this->role === UserRole::CONSULTANT && $this->phone_verified_at === null;
     }
 
     public function photoUrl(): ?string

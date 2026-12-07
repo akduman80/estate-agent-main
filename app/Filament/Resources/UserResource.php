@@ -9,6 +9,7 @@ use App\Filament\Portal\Resources\ListingResource;
 use App\Filament\Resources\UserResource\Pages;
 use App\Models\User;
 use App\Rules\TurkishIdentityNumber;
+use App\Services\ConsultantMembershipService;
 use App\Services\ListingQuotaService;
 use App\Services\TurkeyAddressService;
 use Filament\Forms;
@@ -50,18 +51,38 @@ class UserResource extends Resource
                         TextInput::make('phone')
                             ->label('Cep telefonu')
                             ->tel()
-                            ->required(fn (Get $get): bool => in_array(static::roleValue($get('role')), [UserRole::INDIVIDUAL->value, UserRole::AGENT->value], true))
+                            ->required(fn (Get $get): bool => in_array(static::roleValue($get('role')), [UserRole::INDIVIDUAL->value, UserRole::AGENT->value, UserRole::CONSULTANT->value], true))
                             ->maxLength(24),
                         Forms\Components\Select::make('role')
                             ->label('Üyelik türü')
-                            ->options([
+                            ->options(fn (string $operation): array => array_merge([
                                 UserRole::INDIVIDUAL->value => 'Bireysel',
                                 UserRole::AGENT->value => 'Emlak işletmesi',
                                 UserRole::EDITOR->value => 'Editör',
                                 UserRole::SUPERVISOR->value => 'Supervisor',
-                            ])
+                            ], $operation === 'edit' && static::canAssignConsultants() ? [UserRole::CONSULTANT->value => 'Danışman'] : []))
+                            ->in(fn (string $operation): array => array_merge(
+                                [UserRole::INDIVIDUAL->value, UserRole::AGENT->value, UserRole::EDITOR->value, UserRole::SUPERVISOR->value],
+                                $operation === 'edit' && static::canAssignConsultants() ? [UserRole::CONSULTANT->value] : [],
+                            ))
+                            ->helperText(fn (Get $get, ?User $record): ?string => static::roleValue($get('role')) === UserRole::CONSULTANT->value
+                                && $record && ! in_array($record->role, [UserRole::INDIVIDUAL, UserRole::CONSULTANT], true)
+                                ? 'Uyarı: Admin, supervisor, editör ve emlak işletmesi hesapları danışmana çevrilemez. Yalnız Bireysel üyeler danışman yapılabilir.'
+                                : null)
+                            ->afterStateUpdated(function (Get $get, Set $set): void {
+                                if (static::roleValue($get('role')) === UserRole::CONSULTANT->value && blank($get('consultant_business_id'))) {
+                                    $set('consultant_business_id', User::ziyadeBusinessAccount()?->id);
+                                }
+                            })
                             ->required()
                             ->live(),
+                        Forms\Components\Select::make('consultant_business_id')
+                            ->label('Bağlı olduğu emlak işletmesi')
+                            ->options(fn (): array => ConsultantMembershipService::businessOptions())
+                            ->searchable()
+                            ->visible(fn (Get $get): bool => static::roleValue($get('role')) === UserRole::CONSULTANT->value)
+                            ->required(fn (Get $get): bool => static::roleValue($get('role')) === UserRole::CONSULTANT->value)
+                            ->helperText('Atama üyenin onayını beklemeden geçerli olur; üyeye ve işletmeye bildirim gider. Varsayılan: Ziyade Emlak.'),
                         Forms\Components\Select::make('account_status')
                             ->label('Hesap durumu')
                             ->options([
@@ -100,16 +121,16 @@ class UserResource extends Resource
                         Forms\Components\Toggle::make('phone_verified')
                             ->label('Telefon doğrulandı')
                             ->default(false)
-                            ->visible(fn (Get $get): bool => in_array(static::roleValue($get('role')), [UserRole::INDIVIDUAL->value, UserRole::AGENT->value], true)),
+                            ->visible(fn (Get $get): bool => in_array(static::roleValue($get('role')), [UserRole::INDIVIDUAL->value, UserRole::AGENT->value, UserRole::CONSULTANT->value], true)),
                         Forms\Components\Toggle::make('two_factor_enabled')
                             ->label('SMS ile iki aşamalı giriş')
                             ->default(false)
-                            ->visible(fn (Get $get): bool => in_array(static::roleValue($get('role')), [UserRole::INDIVIDUAL->value, UserRole::AGENT->value], true)),
+                            ->visible(fn (Get $get): bool => in_array(static::roleValue($get('role')), [UserRole::INDIVIDUAL->value, UserRole::AGENT->value, UserRole::CONSULTANT->value], true)),
                     ]),
                 ]),
 
             Forms\Components\Section::make('Konum ve kimlik bilgileri')
-                ->visible(fn (Get $get): bool => in_array(static::roleValue($get('role')), [UserRole::INDIVIDUAL->value, UserRole::AGENT->value], true))
+                ->visible(fn (Get $get): bool => in_array(static::roleValue($get('role')), [UserRole::INDIVIDUAL->value, UserRole::AGENT->value, UserRole::CONSULTANT->value], true))
                 ->schema([
                     Forms\Components\Grid::make(['default' => 1, 'md' => 3])->schema([
                         Forms\Components\Select::make('city')
@@ -121,19 +142,19 @@ class UserResource extends Resource
                                 $set('district', null);
                                 $set('neighborhood', null);
                             })
-                            ->required(),
+                            ->required(fn (Get $get): bool => static::roleValue($get('role')) !== UserRole::CONSULTANT->value),
                         Forms\Components\Select::make('district')
                             ->label('İlçe')
                             ->options(fn (Get $get): array => TurkeyAddressService::getDistricts($get('city')))
                             ->searchable()
                             ->live()
                             ->afterStateUpdated(fn (Set $set) => $set('neighborhood', null))
-                            ->required(),
+                            ->required(fn (Get $get): bool => static::roleValue($get('role')) !== UserRole::CONSULTANT->value),
                         Forms\Components\Select::make('neighborhood')
                             ->label('Mahalle / Köy')
                             ->options(fn (Get $get): array => TurkeyAddressService::getNeighborhoods($get('city'), $get('district')))
                             ->searchable()
-                            ->required(),
+                            ->required(fn (Get $get): bool => static::roleValue($get('role')) !== UserRole::CONSULTANT->value),
                     ]),
                     TextInput::make('identity_number')
                         ->label('Yeni T.C. Kimlik Numarası')
@@ -254,10 +275,20 @@ class UserResource extends Resource
                     return $limit === null ? '-' : $quota->activeCount($record).' / '.$limit;
                 }),
         ])->filters([
-            Tables\Filters\SelectFilter::make('role')->options([
-                UserRole::INDIVIDUAL->value => 'Bireysel', UserRole::AGENT->value => 'Emlak İşletmesi',
-                UserRole::EDITOR->value => 'Editör', UserRole::SUPERVISOR->value => 'Yönetici',
-            ]),
+            // Danışmanları topluca listeleyen filtre yalnız admin'e açıktır; adres elle değiştirilse de supervisor'da uygulanmaz.
+            Tables\Filters\SelectFilter::make('role')
+                ->options(fn (): array => array_merge([
+                    UserRole::INDIVIDUAL->value => 'Bireysel', UserRole::AGENT->value => 'Emlak İşletmesi',
+                    UserRole::EDITOR->value => 'Editör', UserRole::SUPERVISOR->value => 'Yönetici',
+                ], auth()->user()?->isAdmin() ? [UserRole::CONSULTANT->value => 'Danışman'] : []))
+                ->query(function (\Illuminate\Database\Eloquent\Builder $query, array $data): \Illuminate\Database\Eloquent\Builder {
+                    $value = $data['value'] ?? null;
+                    if (blank($value) || ($value === UserRole::CONSULTANT->value && ! auth()->user()?->isAdmin())) {
+                        return $query;
+                    }
+
+                    return $query->where('role', $value);
+                }),
             Tables\Filters\SelectFilter::make('account_status')->options([
                 'active' => 'Aktif', 'pending_email' => 'E-posta Bekliyor', 'pending_approval' => 'Onay Bekliyor',
                 'rejected' => 'Reddedildi', 'suspended' => 'Askıda',
@@ -313,7 +344,13 @@ class UserResource extends Resource
         ];
     }
 
-    private static function roleValue(mixed $role): ?string
+    /** Üyelik türünü "Danışman" yapabilenler: admin ve supervisor (admin paneline yalnız onlar girer). */
+    public static function canAssignConsultants(): bool
+    {
+        return auth()->user()?->role === UserRole::SUPERVISOR;
+    }
+
+    public static function roleValue(mixed $role): ?string
     {
         return $role instanceof UserRole ? $role->value : $role;
     }

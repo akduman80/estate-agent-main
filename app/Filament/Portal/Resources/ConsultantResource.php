@@ -5,26 +5,27 @@ namespace App\Filament\Portal\Resources;
 use App\Enums\AccountStatus;
 use App\Enums\UserRole;
 use App\Filament\Portal\Resources\ConsultantResource\Pages;
-use App\Models\AgentConsultant;
+use App\Models\Listing;
 use App\Models\User;
+use App\Services\ConsultantMembershipService;
 use Filament\Forms;
-use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
+use Illuminate\Database\Eloquent\Model;
 
 /**
- * Emlak işletmeleri (agent) ve Ziyade Emlak (supervisor) için danışman yönetimi.
- * Agent davranışı değişmedi (en fazla 3 danışman, bağlantı kaldırma). Ziyade Emlak ayrıca
- * düzenleyebilir, pasife alabilir ve silebilir; danışman sayısı sınırsızdır.
+ * Emlak işletmesinin kendi danışmanları. İşletme yalnız kendi danışmanlarını görür ve çıkarabilir;
+ * yeni danışmanı yalnız talep göndererek ekler. Eski "Ziyade Emlak Danışmanları" adresi
+ * (supervisor/admin) admin panelindeki "Agent Danışmanları"na yönlendirilir.
  */
 class ConsultantResource extends Resource
 {
     protected static ?string $model = User::class;
+
+    protected static ?string $slug = 'consultants';
 
     protected static ?string $navigationIcon = 'heroicon-o-user-group';
 
@@ -34,116 +35,97 @@ class ConsultantResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Danışmanlar';
 
+    /** Supervisor yalnız eski adresten yönlendirilmek için içeri alınır; menüde görmez, liste boştur. */
     public static function canAccess(): bool
     {
         return in_array(auth()->user()?->role, [UserRole::AGENT, UserRole::SUPERVISOR], true);
     }
 
-    public static function getNavigationLabel(): string
+    public static function shouldRegisterNavigation(): bool
     {
-        return static::isZiyade() ? 'Ziyade Emlak Danışmanları' : 'Danışmanlar';
+        return static::isBusiness();
     }
 
-    public static function isZiyade(): bool
+    public static function isBusiness(): bool
     {
-        return auth()->user()?->role === UserRole::SUPERVISOR;
+        return auth()->user()?->role === UserRole::AGENT;
     }
 
-    public static function form(Form $form): Form
+    public static function canCreate(): bool
     {
-        return $form->schema([
-            Forms\Components\TextInput::make('first_name')->label('Ad')->required()->maxLength(100),
-            Forms\Components\TextInput::make('last_name')->label('Soyad')->required()->maxLength(100),
-            Forms\Components\TextInput::make('title')->label('Unvan')->placeholder('Örn: Gayrimenkul Danışmanı')->maxLength(120)
-                ->visible(fn (): bool => static::isZiyade()),
-            Forms\Components\TextInput::make('email')->label('E-posta (giriş adı)')->email()->required()->maxLength(255)
-                ->rule(fn (?User $record) => Rule::unique('users', 'email')->ignore($record?->getKey())),
-            Forms\Components\TextInput::make('phone')->label('Telefon (SMS giriş kodu bu numaraya gider)')->tel()->required()->maxLength(24),
-            Forms\Components\FileUpload::make('photo_path')->label('Fotoğraf')->image()->disk('public')->visibility('public')
-                ->directory('consultants')->imageEditor()->imageCropAspectRatio('1:1')->maxSize(4096)
-                ->visible(fn (): bool => static::isZiyade()),
-            Forms\Components\TextInput::make('password')
-                ->label(fn (string $operation): string => $operation === 'create' ? 'Geçici şifre' : 'Yeni şifre (değiştirmek için doldurun)')
-                ->password()->revealable()
-                ->required(fn (string $operation): bool => $operation === 'create')
-                ->dehydrated(fn (?string $state): bool => filled($state))
-                ->rule(Password::min(10)->letters()->mixedCase()->numbers()),
-        ]);
+        return false;
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
     }
 
     public static function table(Table $table): Table
     {
         return $table
             ->query(static::consultantQuery())
+            ->emptyStateHeading('Henüz danışmanınız yok')
+            ->emptyStateDescription('"Danışman ekle" ile ad, soyad ve telefon girerek talep gönderebilirsiniz.')
             ->columns([
-                Tables\Columns\ImageColumn::make('photo_path')->label('Fotoğraf')->disk('public')->circular()
-                    ->visible(fn (): bool => static::isZiyade()),
-                Tables\Columns\TextColumn::make('name')->label('Ad Soyad')->searchable()
-                    ->description(fn (User $record): ?string => static::isZiyade() ? $record->title : null),
-                Tables\Columns\TextColumn::make('email')->label('E-posta')->searchable(),
+                Tables\Columns\TextColumn::make('name')->label('Ad Soyad')->searchable(),
                 Tables\Columns\TextColumn::make('phone')->label('Telefon'),
                 Tables\Columns\TextColumn::make('account_status')->label('Durum')->badge()
                     ->formatStateUsing(fn ($state): string => $state === AccountStatus::ACTIVE ? 'Aktif' : 'Pasif')
-                    ->color(fn ($state): string => $state === AccountStatus::ACTIVE ? 'success' : 'gray')
-                    ->visible(fn (): bool => static::isZiyade()),
-                Tables\Columns\TextColumn::make('listings_count')->label('İlan Sayısı')
-                    ->getStateUsing(fn (User $record): int => static::isZiyade()
-                        ? \App\Models\Listing::query()->where('assigned_consultant_id', $record->id)->count()
-                        : $record->createdListings()->count()),
-                Tables\Columns\TextColumn::make('created_at')->label('Eklenme')->dateTime('d.m.Y H:i'),
+                    ->color(fn ($state): string => $state === AccountStatus::ACTIVE ? 'success' : 'gray'),
+                Tables\Columns\TextColumn::make('listings_count')->label('İlgilendiği ilan')
+                    ->getStateUsing(fn (User $record): int => Listing::query()->where('user_id', auth()->id())
+                        ->where(fn (Builder $q) => $q->where('assigned_consultant_id', $record->id)
+                            ->orWhere(fn (Builder $q) => $q->whereNull('assigned_consultant_id')->where('created_by_id', $record->id)))
+                        ->count()),
             ])
             ->actions([
-                Tables\Actions\EditAction::make()->visible(fn (): bool => static::isZiyade()),
-                Tables\Actions\Action::make('toggleActive')
-                    ->label(fn (User $record): string => $record->isActive() ? 'Pasife al' : 'Aktifleştir')
-                    ->icon(fn (User $record): string => $record->isActive() ? 'heroicon-o-pause-circle' : 'heroicon-o-play-circle')
-                    ->color(fn (User $record): string => $record->isActive() ? 'warning' : 'success')
-                    ->requiresConfirmation()
-                    ->modalDescription(fn (User $record): string => $record->isActive()
-                        ? 'Danışman giriş yapamaz; ilan sayfalarında danışman yerine 0530 360 77 69 gösterilir.'
-                        : 'Danışman yeniden giriş yapabilir ve atandığı ilanlarda görünür.')
-                    ->visible(fn (): bool => static::isZiyade())
-                    ->action(function (User $record): void {
-                        $record->forceFill(['account_status' => $record->isActive() ? AccountStatus::SUSPENDED : AccountStatus::ACTIVE])->save();
-                        Notification::make()->success()->title($record->isActive() ? 'Danışman aktifleştirildi' : 'Danışman pasife alındı')->send();
-                    }),
-                Tables\Actions\DeleteAction::make()
-                    ->label('Sil')
-                    ->modalHeading('Danışman silinsin mi?')
-                    ->modalDescription('Danışmanın hesabı silinir. Atandığı Ziyade Emlak ilanları silinmez; bu ilanlarda 0530 360 77 69 gösterilir.')
-                    ->visible(fn (): bool => static::isZiyade()),
-                Tables\Actions\Action::make('deactivate')
-                    ->label('Bağlantıyı kaldır')
+                Tables\Actions\Action::make('removeConsultant')
+                    ->label('İşletmeden çıkar')
+                    ->icon('heroicon-o-user-minus')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn (): bool => ! static::isZiyade())
+                    ->modalDescription('Hesap silinmez; üyeliği Bireysel olur. Girdiği ilanlar işletmenizde kalır ve kişi bu ilanları artık yönetemez.')
                     ->action(function (User $record): void {
-                        AgentConsultant::query()
-                            ->where('agent_id', auth()->id())
-                            ->where('consultant_id', $record->id)
-                            ->where('status', 'active')
-                            ->update(['status' => 'revoked', 'revoked_at' => now()]);
+                        app(ConsultantMembershipService::class)->remove(auth()->user(), $record);
+                        Notification::make()->success()->title('Danışman işletmenizden çıkarıldı')->send();
                     }),
             ]);
+    }
+
+    /** "Danışman ekle" formu: Ad, Soyad, Telefon. Sonuç ne olursa olsun aynı mesaj gösterilir. */
+    public static function requestFormSchema(): array
+    {
+        return [
+            Forms\Components\TextInput::make('first_name')->label('Ad')->required()->maxLength(100),
+            Forms\Components\TextInput::make('last_name')->label('Soyad')->required()->maxLength(100),
+            Forms\Components\TextInput::make('phone')->label('Telefon')->tel()->required()->maxLength(32)
+                ->helperText('Üyenin sitede kayıtlı ve doğrulanmış cep telefonu.'),
+        ];
+    }
+
+    public static function sendRequest(array $data): void
+    {
+        $message = app(ConsultantMembershipService::class)->sendRequest(auth()->user(), $data);
+        Notification::make()->success()->title($message)->send();
     }
 
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListConsultants::route('/'),
-            'create' => Pages\CreateConsultant::route('/create'),
             'edit' => Pages\EditConsultant::route('/{record}/edit'),
         ];
-    }
-
-    public static function canEdit($record): bool
-    {
-        return static::isZiyade();
-    }
-
-    public static function canDelete($record): bool
-    {
-        return static::isZiyade();
     }
 
     public static function getEloquentQuery(): Builder
@@ -153,14 +135,14 @@ class ConsultantResource extends Resource
 
     private static function consultantQuery(): Builder
     {
-        if (static::isZiyade()) {
-            return User::ziyadeConsultants();
+        $query = User::query()->where('role', UserRole::CONSULTANT);
+
+        if (! static::isBusiness()) {
+            return $query->whereRaw('1 = 0');
         }
 
-        return User::query()
-            ->where('role', UserRole::CONSULTANT)
-            ->whereHas('consultantAssignments', fn (Builder $query) => $query
-                ->where('agent_id', auth()->id())
-                ->where('status', 'active'));
+        return $query->whereHas('consultantAssignments', fn (Builder $query) => $query
+            ->where('agent_id', auth()->id())
+            ->where('status', 'active'));
     }
 }

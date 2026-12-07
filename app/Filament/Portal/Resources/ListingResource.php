@@ -236,18 +236,40 @@ class ListingResource extends Resource
             ->orderBy('name')->pluck('name', 'id')->all();
     }
 
+    /** İlanı başka danışmana atayabilen: Ziyade ilanında supervisor, kendi ilanında emlak işletmesi. */
+    public static function canAssignConsultant(Listing $record): bool
+    {
+        $user = auth()->user();
+
+        return ($user?->role === UserRole::SUPERVISOR && $record->isZiyadeListing())
+            || ($user?->role === UserRole::AGENT && (int) $record->user_id === (int) $user->id);
+    }
+
+    /** @return array<int, string> İlan sahibinin aktif danışmanları. */
+    public static function consultantOptionsFor(Listing $record): array
+    {
+        if ($record->isZiyadeListing()) {
+            return static::ziyadeConsultantOptions();
+        }
+
+        return User::query()->where('role', UserRole::CONSULTANT->value)
+            ->where('account_status', \App\Enums\AccountStatus::ACTIVE->value)
+            ->whereHas('consultantAssignments', fn (Builder $q) => $q->where('agent_id', $record->user_id)->where('status', 'active'))
+            ->orderBy('name')->pluck('name', 'id')->all();
+    }
+
     private static function assignConsultantTableAction(): Tables\Actions\Action
     {
         return Tables\Actions\Action::make('assignConsultant')
             ->label('Danışman ata / değiştir')
             ->icon('heroicon-o-user-plus')
-            ->visible(fn (Listing $record): bool => auth()->user()?->role === UserRole::SUPERVISOR && $record->isZiyadeListing())
+            ->visible(fn (Listing $record): bool => static::canAssignConsultant($record))
             ->fillForm(fn (Listing $record): array => ['assigned_consultant_id' => $record->assigned_consultant_id])
             ->form([
                 \Filament\Forms\Components\Select::make('assigned_consultant_id')
-                    ->label('Ziyade Emlak danışmanı')
-                    ->options(fn (): array => static::ziyadeConsultantOptions())
-                    ->placeholder('Danışman yok (0530 360 77 69 gösterilir)')
+                    ->label(fn (Listing $record): string => $record->isZiyadeListing() ? 'Ziyade Emlak danışmanı' : 'İlgilenen danışman')
+                    ->options(fn (Listing $record): array => static::consultantOptionsFor($record))
+                    ->placeholder(fn (Listing $record): string => $record->isZiyadeListing() ? 'Danışman yok (0530 360 77 69 gösterilir)' : 'Danışman yok (işletme bilgileri gösterilir)')
                     ->searchable(),
             ])
             ->action(function (Listing $record, array $data): void {
@@ -264,10 +286,17 @@ class ListingResource extends Resource
 
         // Eğer kullanıcı AGENT ise sadece kendi ilanlarını görsün
         if ($user?->role === UserRole::CONSULTANT) {
-            // Danışman: kendisine atanmış ilanlar; atama yoksa kendi girdiği ilanlar.
+            // Danışman: yalnız şu an bağlı olduğu işletmenin ilanlarından kendisine atanmış olanlar (atama yoksa
+            // kendi girdikleri) ve danışman olmadan önce bireysel verdiği kendi ilanları. Ayrılınca erişim biter.
+            $businessIds = $user->consultantAssignments()->where('status', 'active')->pluck('agent_id');
+
             return $query->where(fn (Builder $query) => $query
-                ->where('assigned_consultant_id', $user->id)
-                ->orWhere(fn (Builder $query) => $query->whereNull('assigned_consultant_id')->where('created_by_id', $user->id)));
+                ->where('user_id', $user->id)
+                ->orWhere(fn (Builder $query) => $query
+                    ->whereIn('user_id', $businessIds)
+                    ->where(fn (Builder $query) => $query
+                        ->where('assigned_consultant_id', $user->id)
+                        ->orWhere(fn (Builder $query) => $query->whereNull('assigned_consultant_id')->where('created_by_id', $user->id)))));
         }
 
         if ($user && in_array($user->role, [UserRole::AGENT, UserRole::INDIVIDUAL], true)) {

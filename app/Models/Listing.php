@@ -127,6 +127,12 @@ class Listing extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** İlanı sisteme giren hesap (danışman veya supervisor olabilir); ilan sahibi user_id'dir. */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_id');
+    }
+
     public function assignedConsultant(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_consultant_id');

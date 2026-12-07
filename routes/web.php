@@ -1,6 +1,7 @@
 <?php
 
 require __DIR__.'/listing-lifecycle.php';
+require __DIR__.'/consultants.php';
 
 use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\Auth\EmailVerificationController;
