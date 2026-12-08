@@ -7,6 +7,7 @@ use App\Models\ListingImage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\FilesystemException;
 
 class ListingMediaService
 {
@@ -25,7 +26,7 @@ class ListingMediaService
                 $existing = $images->contains('image_path', $path);
                 if (! is_string($path) || str_contains($path, '..') || (! $existing && (
                     ! str_starts_with($path, 'listings/images/'.auth()->id().'/')
-                    || ! Storage::disk('public')->exists($path)
+                    || ! self::fileExists($path, 'uploaded_images')
                     || ListingImage::query()->where('image_path', $path)->where('listing_id', '!=', $listing->id)->exists()
                 ))) {
                     throw ValidationException::withMessages(['data.uploaded_images' => 'Fotoğraf yüklemesi doğrulanamadı. Fotoğrafı tekrar seçin.']);
@@ -74,5 +75,16 @@ class ListingMediaService
         return config('filesystems.disks.public.driver') === 'local'
             ? '/storage/'.implode('/', array_map('rawurlencode', explode('/', $path)))
             : Storage::disk('public')->url($path);
+    }
+
+    public static function fileExists(string $path, string $field): bool
+    {
+        try {
+            return Storage::disk('public')->fileExists($path);
+        } catch (FilesystemException $exception) {
+            report($exception);
+
+            throw ValidationException::withMessages(['data.'.$field => 'Medya depolamasına şu anda erişilemiyor. Biraz sonra tekrar deneyin.']);
+        }
     }
 }

@@ -15,6 +15,7 @@ use Filament\Forms\Components\Wizard;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\FilesystemException;
 
 class MediaStep
 {
@@ -30,7 +31,7 @@ class MediaStep
                     ->multiple()
                     ->image()
                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                    ->saveUploadedFileUsing(fn (UploadedFile $file): string => app(ListingFormDraftService::class)->storeImage($file))
+                    ->saveUploadedFileUsing(fn (UploadedFile $file): string => app(ListingFormDraftService::class)->storeMedia($file, 'uploaded_images'))
                     ->disk('public')
                     ->directory(fn (): string => 'listings/images/'.auth()->id())
                     ->maxFiles(config('listings.photos.max_files'))
@@ -61,7 +62,7 @@ class MediaStep
                     ->acceptedFileTypes(config('listings.video.mime_types'))
                     ->mimeTypeMap(['mp4' => 'video/mp4', 'webm' => 'video/webm', 'mov' => 'video/quicktime', '3gp' => 'video/3gpp'])
                     ->extraInputAttributes(['accept' => 'video/mp4,video/webm,video/quicktime,video/3gpp,.mp4,.webm,.mov,.3gp'])
-                    ->saveUploadedFileUsing(fn (UploadedFile $file): string => app(ListingFormDraftService::class)->storeVideo($file))
+                    ->saveUploadedFileUsing(fn (UploadedFile $file): string => app(ListingFormDraftService::class)->storeMedia($file, 'video_path'))
                     ->maxSize(config('listings.video.max_size_kb'))
                     ->rules([new ListingVideo])
                     ->getUploadedFileUsing(fn (string $file): ?array => static::fileInformation($file))
@@ -79,7 +80,7 @@ class MediaStep
                         if ($path && $path !== $record?->video_path && (
                             ! str_starts_with($path, 'listings/videos/'.auth()->id().'/')
                             || str_contains($path, '..')
-                            || ! Storage::disk('public')->exists($path)
+                            || ! ListingMediaService::fileExists($path, 'video_path')
                             || Listing::query()->where('video_path', $path)->exists()
                         )) {
                             throw ValidationException::withMessages(['data.video_path' => 'Video yüklemesi doğrulanamadı. Videoyu tekrar seçin.']);
@@ -102,12 +103,21 @@ class MediaStep
     private static function fileInformation(string $file): ?array
     {
         $disk = Storage::disk('public');
-        $exists = $disk->exists($file);
+        $size = 0;
+        $type = 'application/octet-stream';
+        try {
+            if ($disk->fileExists($file)) {
+                $size = $disk->size($file);
+                $type = $disk->mimeType($file);
+            }
+        } catch (FilesystemException $exception) {
+            report($exception);
+        }
 
         return [
             'name' => basename($file),
-            'size' => $exists ? $disk->size($file) : 0,
-            'type' => $exists ? $disk->mimeType($file) : 'application/octet-stream',
+            'size' => $size,
+            'type' => $type,
             'url' => ListingMediaService::publicUrl($file),
         ];
     }

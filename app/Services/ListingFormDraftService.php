@@ -15,6 +15,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
+use League\Flysystem\FilesystemException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Symfony\Component\Process\Process;
 
 class ListingFormDraftService
@@ -53,7 +55,7 @@ class ListingFormDraftService
                 $saved = [];
                 foreach ($files as $key => $file) {
                     if ($file instanceof UploadedFile) {
-                        $saved[$key] = $field === 'uploaded_images' ? $this->storeImage($file) : $this->storeVideo($file);
+                        $saved[$key] = $this->storeMedia($file, $field);
                     } elseif (is_string($file) && $this->ownsPath($file, $field, $draft, $listing)) {
                         $saved[$key] = $file;
                     } else {
@@ -82,7 +84,22 @@ class ListingFormDraftService
         }
         $paths = $draft?->user_id === auth()->id() ? ($draft->payload[$field] ?? []) : [];
 
-        return in_array($path, is_array($paths) ? $paths : [$paths], true) && Storage::disk('public')->exists($path);
+        return in_array($path, is_array($paths) ? $paths : [$paths], true) && ListingMediaService::fileExists($path, $field);
+    }
+
+    public function storeMedia(UploadedFile $file, string $field): string
+    {
+        try {
+            if ($file instanceof TemporaryUploadedFile && ! $file->exists()) {
+                throw ValidationException::withMessages(['data.'.$field => 'Geçici dosya artık kullanılamıyor. Dosyayı tekrar seçin.']);
+            }
+
+            return $field === 'uploaded_images' ? $this->storeImage($file) : $this->storeVideo($file);
+        } catch (FilesystemException $exception) {
+            report($exception);
+
+            throw ValidationException::withMessages(['data.'.$field => 'Medya yüklemesi tamamlanamadı. Biraz sonra tekrar deneyin.']);
+        }
     }
 
     public function storeImage(UploadedFile $file): string
@@ -91,7 +108,9 @@ class ListingFormDraftService
         $image = (new ImageManager(new Driver))->read($file->getRealPath());
         // Re-encoding strips EXIF/GPS before a file ever becomes publicly accessible.
         $path = 'listings/images/'.auth()->id().'/'.hash('sha256', $file->getFilename().auth()->id()).'.jpg';
-        Storage::disk('public')->put($path, (string) $image->toJpeg(95));
+        if (! Storage::disk('public')->put($path, (string) $image->toJpeg(95))) {
+            throw ValidationException::withMessages(['data.uploaded_images' => 'Fotoğraf kaydedilemedi. Biraz sonra tekrar deneyin.']);
+        }
 
         return $path;
     }
@@ -110,10 +129,14 @@ class ListingFormDraftService
                 ]);
                 $process->setTimeout(120)->mustRun();
                 $path = 'listings/videos/'.auth()->id().'/'.Str::uuid().'.mp4';
-                Storage::disk('public')->put($path, file_get_contents($output));
+                if (! Storage::disk('public')->put($path, file_get_contents($output))) {
+                    throw ValidationException::withMessages(['data.video_path' => 'Video kaydedilemedi. Biraz sonra tekrar deneyin.']);
+                }
                 $file->store('listing-video-originals/'.auth()->id(), 'local');
 
                 return $path;
+            } catch (FilesystemException | ValidationException $exception) {
+                throw $exception;
             } catch (\Throwable) {
                 throw ValidationException::withMessages(['data.video_path' => 'MOV/3GP dönüştürülemedi. Sunucuda FFmpeg kurulumu gerekir; MP4 (H.264) veya WebM yükleyebilirsiniz.']);
             } finally {
@@ -123,6 +146,11 @@ class ListingFormDraftService
             }
         }
 
-        return $file->store('listings/videos/'.auth()->id(), 'public');
+        $path = Storage::disk('public')->putFile('listings/videos/'.auth()->id(), $file);
+        if (! $path) {
+            throw ValidationException::withMessages(['data.video_path' => 'Video kaydedilemedi. Biraz sonra tekrar deneyin.']);
+        }
+
+        return $path;
     }
 }

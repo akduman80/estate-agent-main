@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\UnableToReadFile;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -76,6 +79,43 @@ class ListingSinglePageTest extends TestCase
         $listing = $resume->instance()->getRecord();
         $this->assertSame($paths, $listing->images()->pluck('image_path')->all());
         $this->assertTrue((bool) $listing->images()->first()->is_main);
+    }
+
+    public function test_storage_lookup_failure_keeps_the_listing_draft_editable(): void
+    {
+        $path = 'listings/videos/'.$this->owner->id.'/draft.mp4';
+        ListingFormDraft::create([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'user_id' => $this->owner->id,
+            'version' => 1,
+            'payload' => ['video_path' => [$path]],
+        ]);
+        $disk = Storage::disk('public');
+        $unavailable = \Mockery::mock($disk)->makePartial();
+        $unavailable->shouldReceive('fileExists')->with($path)->andThrow(UnableToReadFile::fromLocation($path));
+        Storage::set('public', $unavailable);
+
+        $page = Livewire::test(CreateListing::class)->fillForm($this->fields());
+        $key = array_key_first($page->get('data.video_path'));
+        $page->call('getFormUploadedFiles', 'data.video_path')->assertStatus(200);
+        $page->call('create')->assertHasErrors(['data.video_path'])->assertSet('data.video_path.'.$key, $path);
+        $this->assertSame(0, Listing::count());
+    }
+
+    public function test_expired_upload_requests_reselection_without_saving_the_draft(): void
+    {
+        $disk = Storage::fake(FileUploadConfiguration::disk());
+        $file = TemporaryUploadedFile::createFromLivewire('expired-video.mp4');
+        $disk->delete(FileUploadConfiguration::path($file->getFilename(), false));
+
+        try {
+            app(ListingFormDraftService::class)->save((string) \Illuminate\Support\Str::uuid(), 0, ['video_path' => [$file]]);
+            $this->fail('Expired media should require a new upload.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('data.video_path', $exception->errors());
+        }
+
+        $this->assertSame(0, ListingFormDraft::count());
     }
 
     public function test_repeated_create_uses_one_listing_and_stays_on_the_same_form(): void
