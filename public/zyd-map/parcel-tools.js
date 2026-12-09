@@ -19,8 +19,8 @@
         const shapes = L.layerGroup().addTo(map), handles = L.layerGroup().addTo(map);
         let source = null, metadata = {}, key = '', parts = [], lines = [], picking = false, points = [];
         const colors = Array.from({length:500},(_,i)=>i<4?['#15803d','#ea580c','#7c3aed','#0284c7'][i]:'#'+[0,1,2].map(j=>Math.round(128+100*Math.cos((i*137.508+j*120)*Math.PI/180)).toString(16).padStart(2,'0')).join(''));
-        let remainderPart=false;
-        const partName=i=>'P'+(i+1)+(remainderPart&&i===parts.length-1?' (artık parça)':'');
+        let remainderPart=false, remainderSet=new Set();
+        const partName=i=>'P'+(i+1)+((remainderPart&&i===parts.length-1)||remainderSet.has(i)?' (artık parça)':'');
         const focusParcel=()=>{if(source)map.fitBounds(L.geoJSON(source).getBounds(),{padding:[45,45],maxZoom:20,animate:false});};
         const extensions = [];
         const section = (title, html) => {
@@ -59,6 +59,7 @@
             if (source) g.edges(source).forEach((edge,i) => { const option = document.createElement('option'); option.value=i; option.textContent=`Kenar ${i+1} (${format(t.length(edge,{units:'meters'}))} m)`; edgeChoice.append(option); });
             const start=autoPanel.querySelector('[data-start-edge]');const old=start.value;start.replaceChildren(...[...edgeChoice.options].map(o=>o.cloneNode(true)));if([...start.options].some(o=>o.value===old))start.value=old;
             if ([...edgeChoice.options].some(o=>o.value===previous)) edgeChoice.value=previous;
+            populateSizeEdges();
         };
         autoPanel.querySelector('[data-add-fixed]').addEventListener('click',()=>{
             const row=document.createElement('div');row.className='parcel-tools__fixed';row.innerHTML='<label>1 parça (m²)<input type="number" min="0.01" step="0.01" data-fixed-area inputmode="decimal"></label><button type="button">Satırı kaldır</button>';row.querySelector('button').onclick=()=>row.remove();autoPanel.querySelector('[data-fixed-rows]').append(row);
@@ -73,12 +74,112 @@
                 if (equal==='mixed') result=g.mixed(source,[...autoPanel.querySelectorAll('[data-fixed-area]')].map(n=>Number(n.value)),autoPanel.querySelector('[data-remainder-mode]').value,Number(autoPanel.querySelector('[data-remainder-value]').value),direction,edge,start);
                 else if (equal) result = g.equal(source, Number(autoPanel.querySelector('[data-equal-count]').value), direction, edge,start);
                 else { const cut = g.automatic(source,Number(autoPanel.querySelector('[data-target]').value),direction,edge,source,start); result={parts:cut.parts,lines:[cut]}; }
-                remainderPart=!!result.remainder; parts=result.parts; lines=result.lines; draw(); message('Otomatik bölme tamamlandı. Alan hassasiyeti ±1 m².');
+                remainderPart=!!result.remainder; remainderSet=new Set(); parts=result.parts; lines=result.lines; draw(); message('Otomatik bölme tamamlandı. Alan hassasiyeti ±1 m².');
             } catch(e) { message(e.message); }
         };
         autoPanel.querySelector('[data-auto]').addEventListener('click',()=>autoSplit(false));
         autoPanel.querySelector('[data-equal]').addEventListener('click',()=>autoSplit(true));
         autoPanel.querySelector('[data-mixed]').addEventListener('click',()=>autoSplit('mixed'));
+        // Ölçülü bölme: parseli verilen en × boy (veya m²) ölçüsünde ızgara parçalara ayırır.
+        const sizePanel = section('Ölçülü bölme (en × boy / m²)', `<label>Ölçü türü<select data-size-mode><option value="wh">En × boy (m)</option><option value="square">Kare parça (m²)</option><option value="area">En (m) + parça alanı (m²)</option></select></label><label data-size-box="w">En / cephe (m)<input data-size-width type="number" min="0.5" max="10000" step="0.01" value="12" inputmode="decimal"></label><label data-size-box="h">Boy / derinlik (m)<input data-size-depth type="number" min="0.5" max="10000" step="0.01" value="12" inputmode="decimal"></label><label data-size-box="a" style="display:none">Parça alanı (m²)<input data-size-area type="number" min="0.25" max="100000000" step="0.01" value="144" inputmode="decimal"></label><label>Yerleşim<select data-size-direction><option value="edge">Ön kenara göre</option><option value="ns">En doğu-batı, boy kuzey-güney</option><option value="ew">En kuzey-güney, boy doğu-batı</option></select></label><label data-size-box="edge">Ön kenar (cephe)<select data-size-edge></select></label><label>Başlangıç ucu<select data-size-start><option value="0">Sol uç</option><option value="1">Sağ uç</option></select></label><label style="flex-direction:row;align-items:center"><input data-size-partial type="checkbox"> Sığmayan artık parçaları da göster</label><output data-size-info></output><div class="parcel-tools__actions"><button type="button" data-size-apply>Ölçüye göre böl</button></div><output data-size-summary></output><p>Örnek: 12 × 12 m veya 144 m² kare. Parçalar seçilen ön kenardan başlayarak sıra sıra dizilir; parsel sınırına sığmayan yerler artık alan olarak kalır. Yol, ifraz ve imar şartları hesaba katılmaz; çizim taslaktır.</p>`);
+        const sizeField = name => sizePanel.querySelector(`[data-size-${name}]`);
+        const sizeBox = name => sizePanel.querySelector(`[data-size-box="${name}"]`);
+        const sizeEdge = sizeField('edge');
+        const sizeEdgeLayer = L.layerGroup().addTo(map);
+        const showSizeEdge = () => {
+            sizeEdgeLayer.clearLayers();
+            if (!source || sizeField('direction').value !== 'edge') return;
+            const edge = g.edges(source)[Number(sizeEdge.value)];
+            if (edge) L.geoJSON(edge,{interactive:false,style:{color:'#f59e0b',weight:8,opacity:0.9}}).addTo(sizeEdgeLayer);
+        };
+        function populateSizeEdges() {
+            sizeEdge.replaceChildren(...[...edgeChoice.options].map(o=>o.cloneNode(true)));
+            if (!source) return;
+            const lengths = g.edges(source).map(edge=>t.length(edge,{units:'meters'}));
+            sizeEdge.value = String(lengths.indexOf(Math.max(...lengths)));
+            sizeEdgeLayer.clearLayers();
+        }
+        const sizeDims = () => {
+            const mode = sizeField('mode').value, w = Number(sizeField('width').value), h = Number(sizeField('depth').value), a = Number(sizeField('area').value);
+            if (mode === 'square') { if (!Number.isFinite(a) || a <= 0) throw new Error('Parça alanını (m²) girin.'); return [Math.sqrt(a), Math.sqrt(a)]; }
+            if (!Number.isFinite(w) || w <= 0) throw new Error('En / cephe ölçüsünü (m) girin.');
+            if (mode === 'area') { if (!Number.isFinite(a) || a <= 0) throw new Error('Parça alanını (m²) girin.'); return [w, a / w]; }
+            if (!Number.isFinite(h) || h <= 0) throw new Error('Boy / derinlik ölçüsünü (m) girin.');
+            return [w, h];
+        };
+        const updateSizeInfo = () => {
+            const mode = sizeField('mode').value;
+            sizeBox('w').style.display = mode === 'square' ? 'none' : '';
+            sizeBox('h').style.display = mode === 'wh' ? '' : 'none';
+            sizeBox('a').style.display = mode === 'wh' ? 'none' : '';
+            sizeBox('edge').style.display = sizeField('direction').value === 'edge' ? '' : 'none';
+            try {
+                const [w, h] = sizeDims();
+                let text = `Parça ölçüsü: ${format(w)} × ${format(h)} m = ${format(w * h)} m²`;
+                if (source) text += `\nParsel alanına göre en fazla ${Math.floor(g.area(source) / (w * h) + 0.001)} parça (parselin şekline göre daha az çıkabilir)`;
+                sizeField('info').textContent = text;
+            } catch (e) { sizeField('info').textContent = e.message; }
+        };
+        const gridSplit = (f, width, depth, direction, edgeIndex, fromEnd, partial) => {
+            if (![width, depth].every(n => Number.isFinite(n) && n >= 0.5 && n <= 10000)) throw new Error('En ve boy 0,5 ile 10.000 m arasında olmalı.');
+            const projected = t.toMercator(f);
+            // Mercator ölçek düzeltmesi: toMercator 6378137 m, turf alan/uzunluk hesabı 6371008,8 m yarıçap kullanır.
+            const k = (6378137 / 6371008.8) / Math.cos(t.centroid(f).geometry.coordinates[1] * Math.PI / 180);
+            let u = direction === 'ew' ? [0, 1] : [1, 0], n = [-u[1], u[0]], n0 = null;
+            if (direction === 'edge') {
+                const chosen = g.edges(f)[edgeIndex];
+                if (!chosen) throw new Error('Ön kenarı seçin.');
+                const [a, b] = chosen.geometry.coordinates.map(p => t.toMercator(t.point(p)).geometry.coordinates);
+                const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                if (!(len > 0)) throw new Error('Seçilen kenar çok kısa. Başka kenar seçin.');
+                u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len]; n = [-u[1], u[0]];
+                const c = t.toMercator(t.centroid(f)).geometry.coordinates;
+                if ((c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] < 0) n = n.map(v => -v);
+                n0 = a[0] * n[0] + a[1] * n[1];
+            }
+            const us = [], vs = [];
+            t.coordEach(projected, p => { us.push(p[0] * u[0] + p[1] * u[1]); vs.push(p[0] * n[0] + p[1] * n[1]); });
+            const minU = Math.min(...us), maxU = Math.max(...us), minN = Math.min(...vs), maxN = Math.max(...vs);
+            if (n0 === null) n0 = minN;
+            const W = width * k, D = depth * k;
+            const cols = Math.max(1, Math.ceil((maxU - minU) / W - 1e-9)), rowFrom = Math.floor((minN - n0) / D + 1e-9), rowTo = Math.ceil((maxN - n0) / D - 1e-9);
+            if (cols * (rowTo - rowFrom) > 5000) throw new Error('Bu ölçüyle çok fazla parça çıkıyor. Daha büyük ölçü girin.');
+            const s = fromEnd ? -1 : 1, uStart = fromEnd ? maxU : minU;
+            const P = (x, y) => [u[0] * x + n[0] * y, u[1] * x + n[1] * y];
+            const target = width * depth, tolerance = Math.max(0.5, target * 0.005);
+            const full = [], rest = [];
+            for (let r = rowFrom; r < rowTo; r++) for (let c = 0; c < cols; c++) {
+                const x1 = uStart + s * c * W, x2 = uStart + s * (c + 1) * W, y1 = n0 + r * D, y2 = n0 + (r + 1) * D;
+                const cell = t.polygon([[P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2), P(x1, y1)]]);
+                let piece = null;
+                try { piece = t.intersect(t.featureCollection([projected, cell])); } catch { piece = null; }
+                if (!piece) continue;
+                const wgs = t.toWgs84(piece), area = g.area(wgs);
+                if (area < 0.05) continue;
+                (Math.abs(area - target) <= tolerance ? full : rest).push(wgs);
+            }
+            const restArea = rest.reduce((sum, p) => sum + g.area(p), 0);
+            const kept = partial ? rest.filter(p => g.area(p) >= 1) : [];
+            if (!full.length && !kept.length) throw new Error(`Bu parsele ${format(width)} × ${format(depth)} m ölçüsünde tam parça sığmıyor. Ölçüyü küçültün veya yerleşimi / ön kenarı değiştirin.`);
+            if (full.length + kept.length > 500) throw new Error('En fazla 500 parça gösterilebilir. Daha büyük ölçü girin.');
+            return { parts: [...full, ...kept], full: full.length, rest: rest.length, restArea };
+        };
+        sizePanel.addEventListener('input', updateSizeInfo);
+        sizePanel.addEventListener('change', () => { updateSizeInfo(); showSizeEdge(); });
+        sizeField('apply').addEventListener('click', () => {
+            onStart(); picking = false; edgeMode = false; renderFrontage(); handles.clearLayers();
+            try {
+                if (!source) throw new Error('Önce haritadan bir parsel seçin.');
+                const [w, h] = sizeDims(), partial = sizeField('partial').checked;
+                const result = gridSplit(source, w, h, sizeField('direction').value, Number(sizeEdge.value), sizeField('start').value === '1', partial);
+                remainderPart = false; parts = result.parts; lines = [];
+                remainderSet = new Set(parts.map((_, i) => i).filter(i => i >= result.full));
+                draw(); showSizeEdge();
+                let text = `${format(w)} × ${format(h)} m (${format(w * h)} m²) ölçüsünde ${result.full} tam parça çıktı.`;
+                if (result.rest) text += ` Sığmayan artık alan: ${format(result.restArea)} m²${partial ? '' : ' (haritada gösterilmiyor)'}.`;
+                sizeField('summary').textContent = text; message(text);
+            } catch (e) { sizeField('summary').textContent = e.message; message(e.message); }
+        });
         let edgeMode = false, frontEdges = new Set(), autoFrontage = null;
         const edgeLayer = L.layerGroup().addTo(map);
         const roadPanel = section('Yol cephesi', `<div class="parcel-tools__actions"><button type="button" data-roads>OSM yollarını bul</button><button type="button" data-manual-road>Kenar seç / yol cephesi işaretle</button><button type="button" data-road-clear>İşaretleri temizle</button></div><output data-frontage>veri yok</output><p>OSM tespiti yol eksenine 12 m yakınlık ve yön uyumuna dayanır; yaklaşık değerdir. Eksik yol verisinde kenarı elle işaretleyin. Numaralı kenara dokunarak seçimi açıp kapatın.</p>`);
@@ -295,10 +396,10 @@
             lines.forEach(line => L.polyline(line.endpoints.map(p => [p[1], p[0]]), { interactive: false, color: '#111827', dashArray: '8 5', weight: 3 }).addTo(shapes));
             render();
         };
-        const clear = () => { invalidateZoning(); picking = false; edgeMode=false; frontEdges.clear(); autoFrontage=null; edgeLayer.clearLayers(); frontageOutput.textContent='veri yok'; points = []; remainderPart=false; parts = []; lines = []; shapes.clearLayers(); handles.clearLayers(); render(); message('Parsel eski haline getirildi.'); };
+        const clear = () => { invalidateZoning(); picking = false; edgeMode=false; frontEdges.clear(); autoFrontage=null; edgeLayer.clearLayers(); frontageOutput.textContent='veri yok'; points = []; remainderPart=false; remainderSet=new Set(); parts = []; lines = []; shapes.clearLayers(); handles.clearLayers(); sizeEdgeLayer.clearLayers(); sizeField('summary').textContent=''; render(); message('Parsel eski haline getirildi.'); };
         const applyManual = () => {
             try {
-                const result = g.cut(source, points); remainderPart=false; parts = result.parts; lines = [result]; draw(); message('A yeşil, B turuncu. Uçları sürükleyerek çizgiyi değiştirebilirsiniz.');
+                const result = g.cut(source, points); remainderPart=false; remainderSet=new Set(); parts = result.parts; lines = [result]; draw(); message('A yeşil, B turuncu. Uçları sürükleyerek çizgiyi değiştirebilirsiniz.');
             } catch (error) { parts = []; lines = []; draw(); message(error.message); }
         };
         const addHandle = coordinate => {
@@ -317,7 +418,7 @@
                 metadata = { ...meta };
                 if (next === key) return;
                 clear(); elevationText='veri yok';elevationPanel.querySelector('output').textContent=elevationText; nearbyOutput.textContent='veri yok'; priceStatus.textContent=''; price.value=''; key = next;
-                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); valuePanel.querySelector('[data-price-category]').value=/tarla/i.test(metadata.quality||'')?'Tarla':'Arsa'; render(); loadElevation(); plan?.setParcel(source,metadata); }
+                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); updateSizeInfo(); valuePanel.querySelector('[data-price-category]').value=/tarla/i.test(metadata.quality||'')?'Tarla':'Arsa'; render(); loadElevation(); plan?.setParcel(source,metadata); }
                 catch { source = null; button.hidden = true; panel.hidden = true; }
             },
             reset() { plan?.reset(); source = null; metadata = {}; key = ''; clear(); panel.hidden = true; button.hidden = true; },
@@ -335,7 +436,7 @@
                 else message('İkinci noktayı parselin karşı tarafında seçin.');
                 return true;
             },
-            destroy() { plan?.destroy(); shapes.remove(); handles.remove(); edgeLayer.remove(); zoningLayer.remove(); panel.remove(); button.remove(); },
+            destroy() { plan?.destroy(); shapes.remove(); handles.remove(); edgeLayer.remove(); zoningLayer.remove(); sizeEdgeLayer.remove(); panel.remove(); button.remove(); },
         };
         return api;
     };
