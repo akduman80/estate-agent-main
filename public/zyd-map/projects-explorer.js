@@ -672,6 +672,12 @@
             finally { button.disabled = false; }
         }
     });
+    // Katmanlar menüsü: dışarı tıklanınca, Esc ile veya bir seçim yapılınca kapanır.
+    const layersMenu = find('[data-layers-menu]');
+    const closeLayersOnOutside = event => { if (layersMenu?.open && !layersMenu.contains(event.target)) layersMenu.open = false; };
+    document.addEventListener('pointerdown', closeLayersOnOutside);
+    layersMenu?.querySelectorAll('[data-basemap]').forEach(button => button.addEventListener('click', () => { layersMenu.open = false; }));
+    root.addEventListener('keydown', event => { if (event.key === 'Escape' && layersMenu?.open) { layersMenu.open = false; layersMenu.querySelector('summary')?.focus(); event.stopImmediatePropagation(); } });
     root.addEventListener('keydown', event => { if (event.key === 'Escape') {
         beginRequest(); setPanel(null);
         if (options.onPick && root.classList.contains('project-explorer--expanded')) {
@@ -712,6 +718,7 @@
         beginRequest(); regionsController?.abort();
         resizeObserver.disconnect();
         parcelTools?.destroy();
+        document.removeEventListener('pointerdown', closeLayersOnOutside);
         map.remove();
         delete root.zydExplorer;
     };

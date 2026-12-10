@@ -5,22 +5,27 @@
     data-address-url="{{ route('projects.map.address') }}">
     <div class="project-explorer__header">
         <h2>{{ $mapPicker ? 'İlan konumu haritası' : 'Projeler Haritası' }}</h2>
+        <span class="project-explorer__count" data-count></span>
         <button type="button" data-action="expand" aria-pressed="false">Tam ekran</button>
     </div>
     <div class="project-explorer__toolbar" aria-label="Harita araçları">
-        <button type="button" data-action="address" aria-expanded="false">Adrese Git</button>
-        <button type="button" data-action="parcel" aria-expanded="false">Ada/Parselle Git</button>
+        <button type="button" data-action="address" aria-expanded="false">Ara</button>
+        <button type="button" data-action="parcel" aria-expanded="false" hidden>Ada/Parselle Git</button>
         <button type="button" data-action="location">Konumum</button>
         <button type="button" data-measure-toggle aria-pressed="false">Mesafe ölç</button>
         <button type="button" data-action="selected" hidden>Seçilen konum</button>
-        <label><input type="checkbox" data-layer="ilan" checked> İlanları Göster</label>
-        <label><input type="checkbox" data-layer="proje" checked> Projeleri Göster</label>
-    </div>
-    <div class="project-explorer__toolbar" aria-label="Harita görünümü">
-        <button type="button" data-basemap="normal" aria-pressed="true">Normal</button>
-        <button type="button" data-basemap="satellite" aria-pressed="false">Uydu</button>
-        <label><input type="checkbox" data-boundary checked> Parsel sınırı</label>
-        <span data-count></span>
+        <details class="project-explorer__layers" data-layers-menu>
+            <summary>Katmanlar</summary>
+            <div class="project-explorer__layers-menu" aria-label="Harita görünümü ve katmanlar">
+                <div class="project-explorer__layers-basemap">
+                    <button type="button" data-basemap="normal" aria-pressed="true">Normal</button>
+                    <button type="button" data-basemap="satellite" aria-pressed="false">Uydu</button>
+                </div>
+                <label><input type="checkbox" data-layer="ilan" checked> İlanlar</label>
+                <label><input type="checkbox" data-layer="proje" checked> Projeler</label>
+                <label><input type="checkbox" data-boundary checked> Parsel sınırı</label>
+            </div>
+        </details>
     </div>
     <div class="project-explorer__measurement" data-measure-panel hidden>
         <p data-measure-status role="status" aria-live="polite">Başlangıç noktasını seçin</p>
@@ -34,7 +39,10 @@
         <aside class="project-explorer__panel" data-panel hidden>
             <button type="button" class="project-explorer__close" data-action="close" aria-label="Harita panelini kapat">×</button>
             <{{ $mapPicker ? 'div' : 'form' }} data-address-form hidden>
-                <h3>Adrese Git</h3>
+                <div class="project-explorer__tabs" role="group" aria-label="Arama türü">
+                    <button type="button" data-action="address" aria-pressed="true">Adres</button>
+                    <button type="button" data-action="parcel" aria-pressed="false">Ada / Parsel</button>
+                </div>
                 <label for="{{ $mapPicker ? 'listing-address-query' : 'project-address-query' }}">İl, ilçe, mahalle/köy, sokak ve kapı numarası</label>
                 <div class="project-explorer__search-row">
                     <input id="{{ $mapPicker ? 'listing-address-query' : 'project-address-query' }}" name="q" type="search" maxlength="250" placeholder="Osmaniye Merkez Raufbey" @required(! $mapPicker) data-search-required>
@@ -44,7 +52,10 @@
                 <p class="project-explorer__hint">Adres araması OpenStreetMap Nominatim üzerinden yapılır.</p>
             </{{ $mapPicker ? 'div' : 'form' }}>
             <{{ $mapPicker ? 'div' : 'form' }} data-parcel-form hidden>
-                <h3>Ada/Parselle Git</h3>
+                <div class="project-explorer__tabs" role="group" aria-label="Arama türü">
+                    <button type="button" data-action="address" aria-pressed="false">Adres</button>
+                    <button type="button" data-action="parcel" aria-pressed="true">Ada / Parsel</button>
+                </div>
                 <label>İl<select name="province" @required(! $mapPicker) data-search-required><option value="">İl seçin</option></select></label>
                 <label>İlçe<select name="district" @required(! $mapPicker) data-search-required disabled><option value="">Önce il seçin</option></select></label>
                 <label>Mahalle / Köy<select name="neighborhood" @required(! $mapPicker) data-search-required disabled><option value="">Önce ilçe seçin</option></select></label>

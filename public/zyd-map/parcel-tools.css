@@ -3,3 +3,21 @@
 .parcel-admin{color:#0f172a;background:#fff;padding:1.5rem;border:1px solid #cbd5e1;border-radius:12px}.parcel-admin h1{font-size:1.5rem;font-weight:800}.parcel-admin label{display:flex;flex-direction:column;gap:.4rem;margin:1rem 0}.parcel-admin input,.parcel-admin select,.parcel-admin button{font:inherit;min-height:44px;border:1px solid #94a3b8;padding:.6rem;border-radius:8px;max-width:100%}.parcel-admin button{cursor:pointer;margin:.25rem;background:#e0f2fe}.parcel-admin__table{overflow:auto}.parcel-admin table{width:100%;border-collapse:collapse}.parcel-admin th,.parcel-admin td{padding:.7rem;border-bottom:1px solid #cbd5e1;text-align:left}
 .parcel-tools__plan-handle{background:white;border:2px solid #6d28d9;border-radius:8px;font-size:12px;font-weight:bold;text-align:center;line-height:28px;color:#6d28d9;touch-action:none}.parcel-tools__plan-image{z-index:0}#parcel-plan-manager{margin:1rem 0}#parcel-plan-manager h2{font-size:1.25rem;font-weight:bold}.parcel-tools input[type=range]{padding:0;width:180px}.parcel-tools input[type=checkbox]{width:auto;min-height:24px}
 .parcel-legal-summary{margin:0 0 1rem;color:#64748b;font-size:.8125rem;line-height:1.6}.parcel-legal-summary button{font:inherit;color:inherit;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0}.parcel-legal-dialog{margin:auto;width:calc(100% - 2rem);max-width:42rem;max-height:calc(100dvh - 2rem);padding:0;border:1px solid #cbd5e1;border-radius:16px;background:#fff;color:#0f172a;box-shadow:0 20px 70px #0005;overflow:hidden}.parcel-legal-dialog::backdrop{background:#0f172aaa}.parcel-legal-dialog__layout{display:flex;flex-direction:column;max-height:calc(100dvh - 2rem);padding:1.25rem;box-sizing:border-box;gap:1rem}.parcel-legal-dialog h2{margin:0;font-size:1.25rem;font-weight:800}.parcel-legal-dialog__text{overflow-y:auto;overscroll-behavior:contain;min-height:0;font-size:1rem;line-height:1.6}.parcel-legal-dialog__text p{margin:0 0 1rem}.parcel-legal-dialog__text ul{list-style:disc;padding-left:1.4rem;margin:0}.parcel-legal-dialog__text li+li{margin-top:.65rem}.parcel-legal-dialog__accept{flex-shrink:0;min-height:44px;padding:.75rem 1rem;border:0;border-radius:8px;background:#1e3a8a;color:#fff;font:inherit;font-weight:700;cursor:pointer}.parcel-legal-dialog :focus-visible,.parcel-legal-summary button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+/* Sade Parsel Araçları: hızlı bölme + kapalı Gelişmiş araçlar (Aralık 2026) */
+.parcel-tools{max-height:380px}
+.parcel-tools__heading{margin-bottom:4px}
+.parcel-tools__results p{margin:2px 0;font-weight:600}
+.parcel-tools__results p+p{font-weight:400;color:#334155}
+.parcel-tools__quick{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:10px 0 6px}
+.parcel-tools__quick label{margin:0;font-weight:700;font-size:13px}
+.parcel-tools__quick input{width:130px}
+.parcel-tools button.parcel-tools__primary{background:#f79338;border-color:#f79338;color:#17234d;min-width:90px}
+.parcel-tools button.parcel-tools__primary:hover{background:#ea7d1c}
+.parcel-tools [data-pt="status"]{font-weight:700;color:#17457f}
+.parcel-tools [data-pt="main"]>details{border-top:1px solid #e2e8f0;padding:4px 0}
+.parcel-tools__advanced{margin-top:6px;border-top:2px solid #cbd5e1!important}
+.parcel-tools__advanced>summary{color:#17457f}
+.parcel-tools__advanced>summary::after{content:" — bölme seçenekleri, yol cephesi, çekme mesafeleri, eğim, yakın yerler, katmanlar, PDF";font-weight:400;font-size:12px;color:#64748b;margin-left:6px}
+.parcel-tools__advanced [data-pt="extensions"]{padding-left:10px;border-left:3px solid #e2e8f0}
+.parcel-tools__notice{font-size:12px}
+@media(max-width:600px){.parcel-tools{max-height:55dvh}.parcel-tools__quick label{width:calc(50% - 8px)}.parcel-tools__quick input,.parcel-tools__quick select{width:100%}.parcel-tools button.parcel-tools__primary{flex:1 1 100%}.parcel-tools__advanced>summary::after{display:none}}

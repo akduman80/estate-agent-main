@@ -73,3 +73,30 @@
 .project-explorer .zyd-measure-point { display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; background: #075fc5; color: #fff; font: bold 14px sans-serif; box-shadow: 0 1px 5px #0008; }
 .project-explorer .zyd-map-measuring .leaflet-marker-icon,
 .project-explorer .zyd-map-measuring .leaflet-marker-shadow { pointer-events: none !important; }
+
+/* Sade araç çubuğu: tek "Ara", Katmanlar menüsü, sayaç başlıkta (Aralık 2026) */
+.project-explorer__header h2 { flex: 1 1 auto; min-width: 0; }
+.project-explorer__count { font-size: 13px; color: #c9d7ee; white-space: nowrap; }
+.project-explorer__count:empty { display: none; }
+.project-explorer [data-count] { margin-left: 0; }
+.project-explorer__header .project-explorer__count { color: #c9d7ee; }
+.project-explorer__toolbar { position: relative; z-index: 2; }
+.project-explorer__layers { position: relative; order: 10; margin-left: auto; }
+.project-explorer__layers > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 8px 13px; border: 1px solid #bdd0e7; border-radius: 9px; background: #fff; color: #173b78; font-size: 14px; font-weight: 700; cursor: pointer; list-style: none; user-select: none; }
+.project-explorer__layers > summary::-webkit-details-marker { display: none; }
+.project-explorer__layers > summary::after { content: "▾"; font-size: 12px; }
+.project-explorer__layers[open] > summary { background: #17457f; color: #fff; }
+.project-explorer__layers > summary:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+.project-explorer__layers-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 1200; display: grid; gap: 4px; width: 230px; padding: 12px; border: 1px solid #d7e0ed; border-radius: 12px; background: #fff; box-shadow: 0 12px 30px #172f6533; }
+.project-explorer__layers-basemap { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.project-explorer__layers-menu label { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.project-explorer__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 40px 14px 0; }
+.project-explorer__tabs button[aria-pressed="false"] { background: #fff; color: #173b78; }
+@media (max-width: 640px) {
+    .project-explorer__count { display: none; }
+    .project-explorer__toolbar[aria-label="Harita araçları"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .project-explorer__toolbar[aria-label="Harita araçları"] > button { min-width: 0; padding: 8px 4px; font-size: 13px; line-height: 1.15; white-space: normal; }
+    .project-explorer__layers { margin-left: 0; min-width: 0; }
+    .project-explorer__layers > summary { justify-content: center; width: 100%; box-sizing: border-box; padding: 8px 4px; font-size: 13px; }
+    .project-explorer__layers-menu { width: min(260px, calc(100vw - 40px)); }
+}

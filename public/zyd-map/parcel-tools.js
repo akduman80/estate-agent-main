@@ -9,9 +9,17 @@
         const panel = document.createElement('section');
         panel.className = 'parcel-tools'; panel.hidden = true; panel.setAttribute('aria-label', 'Parsel Araçları');
         panel.innerHTML = `<div class="parcel-tools__heading"><h3>Parsel Araçları</h3><button type="button" data-pt="close">Kapat</button></div>
-            <p class="parcel-tools__notice">Değerler bilgi amaçlıdır, resmi ölçüm yerine geçmez.</p>
-            <div class="parcel-tools__actions"><button type="button" data-pt="split">Parseli Böl</button><button type="button" data-pt="clear">Temizle</button></div>
-            <p data-pt="status" role="status" aria-live="polite">Bölme için haritada iki nokta seçin.</p><div data-pt="results"></div><div data-pt="extensions"></div>`;
+            <div data-pt="results" class="parcel-tools__results"></div>
+            <div class="parcel-tools__quick">
+                <label>Bölme şekli<select data-pt="quick-mode"><option value="equal">Eşit parçalara</option><option value="area">Metrekareye göre</option></select></label>
+                <label><span data-pt="quick-label">Parça sayısı</span><input data-pt="quick-value" type="number" min="2" max="50" step="1" value="2" inputmode="decimal"></label>
+                <button type="button" class="parcel-tools__primary" data-pt="quick-apply">Böl</button>
+            </div>
+            <div class="parcel-tools__actions"><button type="button" data-pt="split">Elle böl</button><button type="button" data-pt="pdf">PDF indir</button><button type="button" data-pt="clear">Temizle</button></div>
+            <p data-pt="status" role="status" aria-live="polite">Bölme şeklini seçip Böl'e basın.</p>
+            <div data-pt="main"></div>
+            <details class="parcel-tools__advanced"><summary>Gelişmiş araçlar</summary><div data-pt="extensions"></div></details>
+            <p class="parcel-tools__notice">Değerler bilgi amaçlıdır, resmi ölçüm yerine geçmez.</p>`;
         root.querySelector('.project-explorer__body').before(panel);
         const q = name => panel.querySelector(`[data-pt="${name}"]`);
         const format = n => Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
@@ -23,12 +31,12 @@
         const partName=i=>'P'+(i+1)+((remainderPart&&i===parts.length-1)||remainderSet.has(i)?' (artık parça)':'');
         const focusParcel=()=>{if(source)map.fitBounds(L.geoJSON(source).getBounds(),{padding:[45,45],maxZoom:20,animate:false});};
         const extensions = [];
-        const section = (title, html) => {
+        const section = (title, html, target = 'extensions') => {
             const node = document.createElement('details');
             const summary = document.createElement('summary'); summary.textContent = title; node.append(summary);
-            const content = document.createElement('div'); content.innerHTML = html; node.append(content); q('extensions').append(node); return content;
+            const content = document.createElement('div'); content.innerHTML = html; node.append(content); q(target).append(node); return content;
         };
-        const valuePanel = section('Değer hesabı', `<label>Metrekare fiyatı (TL)<input type="number" min="0" max="1000000000000" step="0.01" inputmode="decimal" data-price></label><label>Taşınmaz türü<select data-price-category><option>Arsa</option><option>Tarla</option></select></label><button type="button" data-average>Bölge ortalaması</button><output data-price-status></output><output data-values></output><p class="parcel-tools__notice" data-value-legal-notice>Bu değer, bölgedeki ilanlara dayanan yaklaşık bir tahmindir; lisanslı gayrimenkul değerleme raporu değildir.</p>`);
+        const valuePanel = section('Değer hesabı', `<label>Metrekare fiyatı (TL)<input type="number" min="0" max="1000000000000" step="0.01" inputmode="decimal" data-price></label><label>Taşınmaz türü<select data-price-category><option>Arsa</option><option>Tarla</option></select></label><button type="button" data-average>Bölge ortalaması</button><output data-price-status></output><output data-values></output><p class="parcel-tools__notice" data-value-legal-notice>Bu değer, bölgedeki ilanlara dayanan yaklaşık bir tahmindir; lisanslı gayrimenkul değerleme raporu değildir.</p>`, 'main');
         const price = valuePanel.querySelector('[data-price]');
         const priceStatus = valuePanel.querySelector('[data-price-status]');
         extensions.push(() => {
@@ -262,6 +270,26 @@
                 zoningPanel.querySelector('[data-zoning-result]').textContent=zoningText;
             }catch(e){invalidateZoning();zoningPanel.querySelector('[data-zoning-result]').textContent=e.message;}
         });
+        // Hızlı imar: TAKS/KAKS ile taban ve toplam inşaat alanı (çekme mesafeleri Gelişmiş araçlarda).
+        const capacityPanel=section('İmar (TAKS / KAKS)','<label>TAKS<input data-quick-taks type="number" min="0" max="1" step="0.01" inputmode="decimal" placeholder="0,30"></label><label>KAKS<input data-quick-kaks type="number" min="0" max="20" step="0.01" inputmode="decimal" placeholder="1,50"></label><output data-quick-capacity>TAKS ve KAKS girin.</output><p>Brüt parsel alanına göre yaklaşık hesaptır. Bahçe çekme mesafeleri için Gelişmiş araçlar › İmar çekme mesafeleri bölümünü kullanın.</p>','main');
+        const quickTaks=capacityPanel.querySelector('[data-quick-taks]'),quickKaks=capacityPanel.querySelector('[data-quick-kaks]'),quickCapacity=capacityPanel.querySelector('[data-quick-capacity]');
+        const updateCapacity=()=>{
+            if(!source){quickCapacity.textContent='Önce haritadan bir parsel seçin.';return;}
+            const taks=quickTaks.value,kaks=quickKaks.value;
+            if(taks===''&&kaks===''){quickCapacity.textContent='TAKS ve KAKS girin.';return;}
+            const total=g.area(source),lines=[];
+            if(taks!==''){const v=Number(taks);lines.push(Number.isFinite(v)&&v>=0&&v<=1?`Taban alanı: ${format(total*v)} m²`:'TAKS 0 ile 1 arasında olmalı.');}
+            if(kaks!==''){const v=Number(kaks);lines.push(Number.isFinite(v)&&v>=0&&v<=20?`Toplam inşaat alanı: ${format(total*v)} m²`:'KAKS 0 ile 20 arasında olmalı.');}
+            quickCapacity.textContent=lines.join('\n');
+        };
+        const syncCapacity=()=>{
+            zoningPanel.querySelector('[data-taks]').value=quickTaks.value;zoningPanel.querySelector('[data-kaks]').value=quickKaks.value;
+            invalidateZoning();updateCapacity();
+        };
+        quickTaks.addEventListener('input',syncCapacity);quickKaks.addEventListener('input',syncCapacity);
+        zoningPanel.querySelector('[data-taks]').addEventListener('input',event=>{quickTaks.value=event.target.value;updateCapacity();});
+        zoningPanel.querySelector('[data-kaks]').addEventListener('input',event=>{quickKaks.value=event.target.value;updateCapacity();});
+        extensions.push(updateCapacity);
         let elevationText='veri yok';
         const elevationPanel=section('Eğim ve yükseklik','<button type="button" data-elevation>Rakım ve eğimi hesapla</button><output data-elevation-result>veri yok</output><p>NASA/NGA SRTM GL1 · USGS / OpenTopography · 30 m · EGM96. Yaklaşık örnekleme; küçük parsellerde ayrıntılı arazi ölçümü değildir.</p>');
         const loadElevation=async()=>{
@@ -411,6 +439,47 @@
         q('close').addEventListener('click', () => { panel.hidden = true; picking = false; edgeMode=false; renderFrontage(); button.setAttribute('aria-expanded', 'false'); map.invalidateSize(); });
         q('clear').addEventListener('click', clear);
         q('split').addEventListener('click', () => { clear(); onStart(); picking = true; message('Parselin dışından başlayıp diğer tarafına uzanan iki nokta seçin.'); });
+        // Hızlı bölme: eşit parça veya m² parça; yön otomatik (kesim çizgileri en kısa olan yön seçilir).
+        const quickLabels = { equal: ['Parça sayısı', '2', '50', '1', 2], area: ['Parça alanı (m²)', '1', '', '0.01', 500] };
+        q('quick-mode').addEventListener('change', () => {
+            const [label, min, max, step, value] = quickLabels[q('quick-mode').value];
+            const input = q('quick-value');
+            q('quick-label').textContent = label; input.min = min; input.step = step; input.value = value;
+            if (max) input.max = max; else input.removeAttribute('max');
+        });
+        const quickSplit = () => {
+            onStart(); picking = false; edgeMode = false; renderFrontage(); handles.clearLayers();
+            try {
+                if (!source) throw new Error('Önce haritadan bir parsel seçin.');
+                const mode = q('quick-mode').value, value = Number(q('quick-value').value);
+                if (mode === 'equal' && (!Number.isInteger(value) || value < 2 || value > 50)) throw new Error('Parça sayısı 2 ile 50 arasında tam sayı olmalı.');
+                if (mode === 'area') {
+                    if (!Number.isFinite(value) || value <= 0) throw new Error('Parça alanını (m²) girin.');
+                    if (value >= g.area(source) - 0.005) throw new Error('Parça alanı parselin tamamından küçük olmalı.');
+                }
+                const run = direction => mode === 'equal' ? g.equal(source, value, direction, 0, null) : g.mixed(source, [], 'area', value, direction, 0, null);
+                let best = null, lastError = null;
+                for (const direction of ['ns', 'ew']) {
+                    try {
+                        const result = run(direction), length = result.lines.reduce((sum, line) => sum + (line.cutLength || 0), 0);
+                        if (!best || length < best.length) best = { result, length };
+                    } catch (error) { lastError = error; }
+                }
+                if (!best) throw lastError || new Error('Bu parsel bu şekilde bölünemedi. Gelişmiş araçları deneyin.');
+                const result = best.result;
+                remainderPart = !!result.remainder; remainderSet = new Set(); parts = result.parts; lines = result.lines; draw();
+                const full = remainderPart ? parts.length - 1 : parts.length;
+                message(mode === 'equal'
+                    ? `${parts.length} eşit parçaya bölündü (her biri yaklaşık ${format(g.area(source) / parts.length)} m²).`
+                    : `${full} parça × ${format(value)} m²${remainderPart ? ` + artık parça ${format(g.area(parts.at(-1)))} m²` : ''}.`);
+            } catch (e) { message(e.message); }
+        };
+        q('quick-apply').addEventListener('click', quickSplit);
+        q('quick-value').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); quickSplit(); } });
+        // Hızlı PDF: Gelişmiş araçlardaki PDF düğmesini çalıştırır, durumu ana satıra yansıtır.
+        const pdfButton = pdfPanel.querySelector('[data-pdf]'), pdfStatus = pdfPanel.querySelector('[data-pdf-status]');
+        new MutationObserver(() => { if (pdfStatus.textContent) message(pdfStatus.textContent); }).observe(pdfStatus, { childList: true, characterData: true, subtree: true });
+        q('pdf').addEventListener('click', () => { if (!pdfButton.disabled) pdfButton.click(); });
         root.querySelector('[data-measure-toggle]')?.addEventListener('click', () => { picking = false; edgeMode=false; renderFrontage(); });
         const api = {
             setParcel(geometry, meta) {
