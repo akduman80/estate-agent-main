@@ -3,21 +3,54 @@
 .parcel-admin{color:#0f172a;background:#fff;padding:1.5rem;border:1px solid #cbd5e1;border-radius:12px}.parcel-admin h1{font-size:1.5rem;font-weight:800}.parcel-admin label{display:flex;flex-direction:column;gap:.4rem;margin:1rem 0}.parcel-admin input,.parcel-admin select,.parcel-admin button{font:inherit;min-height:44px;border:1px solid #94a3b8;padding:.6rem;border-radius:8px;max-width:100%}.parcel-admin button{cursor:pointer;margin:.25rem;background:#e0f2fe}.parcel-admin__table{overflow:auto}.parcel-admin table{width:100%;border-collapse:collapse}.parcel-admin th,.parcel-admin td{padding:.7rem;border-bottom:1px solid #cbd5e1;text-align:left}
 .parcel-tools__plan-handle{background:white;border:2px solid #6d28d9;border-radius:8px;font-size:12px;font-weight:bold;text-align:center;line-height:28px;color:#6d28d9;touch-action:none}.parcel-tools__plan-image{z-index:0}#parcel-plan-manager{margin:1rem 0}#parcel-plan-manager h2{font-size:1.25rem;font-weight:bold}.parcel-tools input[type=range]{padding:0;width:180px}.parcel-tools input[type=checkbox]{width:auto;min-height:24px}
 .parcel-legal-summary{margin:0 0 1rem;color:#64748b;font-size:.8125rem;line-height:1.6}.parcel-legal-summary button{font:inherit;color:inherit;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0}.parcel-legal-dialog{margin:auto;width:calc(100% - 2rem);max-width:42rem;max-height:calc(100dvh - 2rem);padding:0;border:1px solid #cbd5e1;border-radius:16px;background:#fff;color:#0f172a;box-shadow:0 20px 70px #0005;overflow:hidden}.parcel-legal-dialog::backdrop{background:#0f172aaa}.parcel-legal-dialog__layout{display:flex;flex-direction:column;max-height:calc(100dvh - 2rem);padding:1.25rem;box-sizing:border-box;gap:1rem}.parcel-legal-dialog h2{margin:0;font-size:1.25rem;font-weight:800}.parcel-legal-dialog__text{overflow-y:auto;overscroll-behavior:contain;min-height:0;font-size:1rem;line-height:1.6}.parcel-legal-dialog__text p{margin:0 0 1rem}.parcel-legal-dialog__text ul{list-style:disc;padding-left:1.4rem;margin:0}.parcel-legal-dialog__text li+li{margin-top:.65rem}.parcel-legal-dialog__accept{flex-shrink:0;min-height:44px;padding:.75rem 1rem;border:0;border-radius:8px;background:#1e3a8a;color:#fff;font:inherit;font-weight:700;cursor:pointer}.parcel-legal-dialog :focus-visible,.parcel-legal-summary button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
-/* Sade Parsel Araçları: hızlı bölme + kapalı Gelişmiş araçlar (Aralık 2026) */
-.parcel-tools{max-height:380px}
-.parcel-tools__heading{margin-bottom:4px}
-.parcel-tools__results p{margin:2px 0;font-weight:600}
-.parcel-tools__results p+p{font-weight:400;color:#334155}
-.parcel-tools__quick{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:10px 0 6px}
-.parcel-tools__quick label{margin:0;font-weight:700;font-size:13px}
-.parcel-tools__quick input{width:130px}
-.parcel-tools button.parcel-tools__primary{background:#f79338;border-color:#f79338;color:#17234d;min-width:90px}
+/* Sade Parsel Araçları v3 (Aralık 2026): tek panelde bölme; masaüstünde haritanın yanında, telefonda haritanın altında. */
+.project-explorer__body>.parcel-tools{flex:0 0 380px;min-width:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;border-block:0;border-left:1px solid #cbd5e1;background:#fff;padding:14px 16px}
+.project-explorer--parcel-tools .project-explorer__panel{display:none}
+.parcel-tools .parcel-tools__heading{margin-bottom:2px}
+.parcel-tools .parcel-tools__split{display:flex;flex-direction:column;gap:10px;margin:8px 0 4px}
+.parcel-tools .parcel-tools__seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;background:#eef2f7;border-radius:10px}
+.parcel-tools .parcel-tools__seg button{display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:#334155;padding:6px 4px;font-size:13px;min-height:42px;white-space:nowrap}
+.parcel-tools .parcel-tools__seg button[aria-pressed=true]{background:#17234d;color:#fff}
+.parcel-tools .parcel-tools__seg button:hover:not([aria-pressed=true]){background:#dbe4f0}
+.parcel-tools .parcel-tools__row{display:flex;gap:8px;align-items:flex-end}
+.parcel-tools .parcel-tools__row[hidden]{display:none}
+.parcel-tools .parcel-tools__field{display:flex;flex-direction:column;gap:4px;margin:0;width:auto;font-size:13px;font-weight:700;color:#334155}
+.parcel-tools .parcel-tools__grow{flex:1;min-width:0}
+.parcel-tools .parcel-tools__field input{width:100%;min-width:0;font-size:17px;font-weight:700}
+.parcel-tools .parcel-tools__stepper{display:flex;gap:4px}
+.parcel-tools .parcel-tools__stepper button{display:flex;align-items:center;justify-content:center;width:40px;padding:0;font-size:20px}
+.parcel-tools .parcel-tools__stepper input{width:52px;text-align:center;padding:4px;-moz-appearance:textfield;appearance:textfield}
+.parcel-tools .parcel-tools__stepper input::-webkit-inner-spin-button,.parcel-tools .parcel-tools__stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.parcel-tools .parcel-tools__shapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.parcel-tools .parcel-tools__shapes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;min-height:48px;font-size:11px;color:#334155}
+.parcel-tools .parcel-tools__shapes svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+.parcel-tools .parcel-tools__shapes button[aria-pressed=true]{border:2px solid #17234d;background:#eef2ff;color:#17234d}
+.parcel-tools .parcel-tools__road-width{display:flex;flex-direction:row;align-items:center;gap:4px;margin:0;width:auto;font-weight:400}
+.parcel-tools .parcel-tools__road-width[hidden]{display:none}
+.parcel-tools .parcel-tools__road-width input{width:58px;text-align:center;padding:4px;font-weight:700}
+.parcel-tools button.parcel-tools__primary{display:flex;align-items:center;justify-content:center;width:100%;background:#f79338;border-color:#f79338;color:#17234d;min-height:48px;font-size:17px;font-weight:800}
 .parcel-tools button.parcel-tools__primary:hover{background:#ea7d1c}
-.parcel-tools [data-pt="status"]{font-weight:700;color:#17457f}
+.parcel-tools [data-pt="status"]{font-weight:700;color:#17457f;margin:6px 0}
+.parcel-tools .parcel-tools__results{border:1px solid #e2e8f0;border-radius:10px;max-height:16rem;overflow:auto}
+.parcel-tools .parcel-tools__results:empty{display:none}
+.parcel-tools .parcel-tools__results p{display:flex;align-items:baseline;gap:8px;margin:0;padding:6px 10px;border-top:1px solid #eef2f7;font-weight:400;font-size:13px;color:#334155}
+.parcel-tools .parcel-tools__results>p:first-child{border-top:0;font-weight:700;background:#f8fafc;color:#0f172a}
+.parcel-tools .parcel-tools__dot{flex:0 0 12px;height:12px;border-radius:3px;align-self:center}
+.parcel-tools .parcel-tools__results details{padding:0 10px;border-top:1px solid #eef2f7}
+.parcel-tools .parcel-tools__results summary{min-height:36px;font-size:13px}
+.parcel-tools .parcel-tools__results details p{padding:2px 0;border:0}
+.parcel-tools .parcel-tools__actions--three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 4px}
+.parcel-tools .parcel-tools__actions--three button{display:flex;align-items:center;justify-content:center;padding:6px}
+.parcel-tools button.parcel-tools__pdf{background:#17457f;border-color:#17457f;color:#fff}
+.parcel-tools button.parcel-tools__pdf:hover{background:#17234d}
+.parcel-tools button:disabled{opacity:.5;cursor:not-allowed}
+.parcel-tools button.parcel-tools__link{display:block;width:100%;border:0;background:none;color:#17457f;text-decoration:underline;font-weight:600;font-size:13px;min-height:40px}
+.parcel-tools button.parcel-tools__link:hover{background:none;color:#17234d}
 .parcel-tools [data-pt="main"]>details{border-top:1px solid #e2e8f0;padding:4px 0}
-.parcel-tools__advanced{margin-top:6px;border-top:2px solid #cbd5e1!important}
+.parcel-tools__advanced{margin-top:6px}
 .parcel-tools__advanced>summary{color:#17457f}
-.parcel-tools__advanced>summary::after{content:" — bölme seçenekleri, yol cephesi, çekme mesafeleri, eğim, yakın yerler, katmanlar, PDF";font-weight:400;font-size:12px;color:#64748b;margin-left:6px}
 .parcel-tools__advanced [data-pt="extensions"]{padding-left:10px;border-left:3px solid #e2e8f0}
 .parcel-tools__notice{font-size:12px}
-@media(max-width:600px){.parcel-tools{max-height:55dvh}.parcel-tools__quick label{width:calc(50% - 8px)}.parcel-tools__quick input,.parcel-tools__quick select{width:100%}.parcel-tools button.parcel-tools__primary{flex:1 1 100%}.parcel-tools__advanced>summary::after{display:none}}
+.parcel-tools__road-label{background:#475569;color:#fff;border-color:#475569}
+@media(max-width:1000px){.project-explorer__body>.parcel-tools{flex-basis:330px}}
+@media(max-width:640px){.project-explorer__body>.parcel-tools{flex:none;border-left:0;border-top:1px solid #cbd5e1;padding:12px}}
