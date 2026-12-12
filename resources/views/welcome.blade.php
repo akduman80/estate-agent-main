@@ -120,12 +120,75 @@
         </main>
 
         {{-- SEO: arama motorları ve ziyaretçiler için kısa tanıtım metni --}}
-        <section class="home-seo-intro border-t border-blue-100 bg-white px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="home-seo-intro-title">
-            <div class="mx-auto max-w-7xl text-sm leading-7 text-slate-600">
-                <h2 id="home-seo-intro-title" class="mb-3 text-lg font-extrabold text-blue-950">Osmaniye'de Güvenilir Emlak: Ziyade Emlak</h2>
-                <p>ZYDEMLAK, Osmaniye merkezli Ziyade Emlak'ın emlak ilan ve haber sitesidir. Osmaniye Merkez, Kadirli, Düziçi, Bahçe, Hasanbeyli, Sumbas ve Toprakkale'de <a href="{{ route('listings.index', ['type' => 'Satılık']) }}" class="font-semibold text-blue-900 underline hover:text-orange-600">satılık</a> ve <a href="{{ route('listings.index', ['type' => 'Kiralık']) }}" class="font-semibold text-blue-900 underline hover:text-orange-600">kiralık</a> daire, müstakil ev, arsa, tarla ve iş yeri ilanlarını tek yerde bulabilirsiniz.</p>
-                <p class="mt-3">İlanlarımız EİDS (Elektronik İlan Doğrulama Sistemi) ile doğrulanır; böylece ilanın gerçekten mülk sahibinin onayıyla yayınlandığından emin olursunuz. <a href="{{ route('projects.index') }}" class="font-semibold text-blue-900 underline hover:text-orange-600">Projeler haritası</a> ile ada/parsel bilgilerini inceleyebilir, kira artış oranı ve değer artışı kazancı hesaplamalarını ücretsiz yapabilir, <a href="{{ route('blogs.index') }}" class="font-semibold text-blue-900 underline hover:text-orange-600">emlak haberlerini</a> takip edebilirsiniz.</p>
-                <p class="mt-3">Mülkünüzü satmak veya kiraya vermek için <a href="{{ url('/portal/listings/create') }}" class="font-semibold text-blue-900 underline hover:text-orange-600">ücretsiz ilan verebilir</a>, bilgi almak için <a href="{{ route('contact') }}" class="font-semibold text-blue-900 underline hover:text-orange-600">bize ulaşabilirsiniz</a>: 0530 360 77 69.</p>
+        <section class="home-seo-intro border-t border-blue-100 bg-slate-100 px-4 py-6 sm:px-6 sm:py-8 lg:px-8" aria-labelledby="home-seo-intro-title">
+            @php
+                $cityId = \App\Services\TurkeyAddressService::getCities()['Osmaniye'] ?? null;
+                $districtIds = \App\Services\TurkeyAddressService::getDistricts($cityId);
+                $districts = ['Merkez', 'Kadirli', 'Düziçi', 'Bahçe', 'Hasanbeyli', 'Sumbas', 'Toprakkale'];
+                $cards = [
+                    ['fa-shield-halved', 'EİDS doğrulamalı', 'İlanlar mülk sahibinin onayıyla yayında', null],
+                    ['fa-map-location-dot', 'Projeler haritası', 'Ada/parsel bilgisi tek dokunuşla', route('projects.index')],
+                    ['fa-calculator', 'Ücretsiz hesaplama', 'Kira artışı ve değer artışı', route('tools.rent')],
+                    ['fa-newspaper', 'Emlak haberleri', 'Tapu, kira ve yatırım gündemi', route('blogs.index')],
+                ];
+                $cardClasses = 'block min-w-0 rounded-2xl border border-blue-100 bg-white p-3 sm:p-5';
+                $districtClasses = 'inline-flex min-h-10 items-center rounded-full bg-blue-50 px-4 py-2 text-sm font-medium text-blue-900';
+                $listingButtonClasses = 'rounded-xl bg-blue-900 px-3 py-3.5 text-center text-sm font-bold text-white transition-colors hover:bg-blue-950 sm:text-base';
+            @endphp
+
+            <div class="mx-auto max-w-7xl rounded-2xl bg-white p-4 sm:p-8">
+                <p class="inline-block rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-orange-700">Ziyade Emlak hakkında</p>
+                <h2 id="home-seo-intro-title" class="mt-4 text-2xl font-extrabold text-blue-950 sm:text-3xl">Osmaniye'de Güvenilir Emlak</h2>
+                <p class="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">Osmaniye'de satılık ve kiralık daire, müstakil ev, arsa, tarla ve iş yeri ilanları tek yerde.</p>
+
+                <ul class="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                    @foreach ($cards as [$icon, $title, $description, $href])
+                        <li class="flex flex-col">
+                            @if ($href)
+                                <a href="{{ $href }}" class="{{ $cardClasses }} flex-1 transition-colors hover:border-blue-300 focus-visible:border-blue-500">
+                            @else
+                                <div class="{{ $cardClasses }} flex-1">
+                            @endif
+                                <i class="fa-solid {{ $icon }} text-xl text-blue-900 sm:text-2xl" aria-hidden="true"></i>
+                                <h3 class="mt-3 text-sm font-bold text-blue-950 sm:text-base">{{ $title }}</h3>
+                                <p class="mt-1 text-sm leading-snug text-slate-600">{{ $description }}</p>
+                            @if ($href)
+                                </a>
+                            @else
+                                </div>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+
+                <h3 class="mt-6 text-base font-bold text-blue-950">Hizmet verdiğimiz ilçeler</h3>
+                <ul class="mt-3 flex flex-wrap gap-2">
+                    @foreach ($districts as $district)
+                        <li>
+                            @if ($cityId !== null && isset($districtIds[$district]))
+                                <a href="{{ route('listings.index', ['city' => $cityId, 'district' => $districtIds[$district]]) }}" class="{{ $districtClasses }} transition-colors hover:bg-blue-100">{{ $district }}</a>
+                            @else
+                                <span class="{{ $districtClasses }}">{{ $district }}</span>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+
+                <p class="mt-5 text-sm leading-relaxed text-slate-600">ZYDEMLAK, Osmaniye merkezli Ziyade Emlak'ın emlak ilan ve haber sitesidir. Osmaniye satılık daire, kiralık ev, satılık arsa ve tarla ilanlarını EİDS güvencesiyle burada bulabilir, mülkünüz için ücretsiz ilan verebilirsiniz.</p>
+
+                <div class="mt-6 grid grid-cols-2 gap-3">
+                    <a href="{{ route('listings.index', ['type' => 'Satılık']) }}" class="{{ $listingButtonClasses }}">Satılık ilanlar</a>
+                    <a href="{{ route('listings.index', ['type' => 'Kiralık']) }}" class="{{ $listingButtonClasses }}">Kiralık ilanlar</a>
+                    <a href="{{ url('/portal/listings/create') }}" class="col-span-2 rounded-xl bg-orange-500 px-3 py-3.5 text-center text-sm font-bold text-blue-950 transition-colors hover:bg-orange-400 sm:text-base">
+                        <i class="fa-solid fa-plus mr-1" aria-hidden="true"></i> Ücretsiz ilan ver
+                    </a>
+                </div>
+
+                <div class="mt-5 text-center">
+                    <a href="tel:+905303607769" class="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-blue-950 hover:underline sm:text-base">
+                        <i class="fa-solid fa-phone text-orange-500" aria-hidden="true"></i> 0530 360 77 69
+                    </a>
+                </div>
             </div>
         </section>
     </div>
