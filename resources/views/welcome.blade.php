@@ -1,4 +1,4 @@
-<x-layouts.modern title="ZYDEMLAK - Gayrimenkul ve İlan Portalı" description="Osmaniye satılık ve kiralık emlak ilanları, projeler ve güncel emlak haberleri.">
+<x-layouts.modern title="Osmaniye Satılık ve Kiralık Emlak İlanları | ZYDEMLAK - Ziyade Emlak" description="Osmaniye satılık daire, arsa, tarla, müstakil ev ve kiralık ilanları. EİDS doğrulamalı güvenilir emlak ilanları, projeler ve güncel emlak haberleri ZYDEMLAK'ta.">
     @php
         $typeOptions = \App\Models\Setting::get('options_type', ['Satılık', 'Kiralık']);
         $cities = \App\Services\TurkeyAddressService::getCities();
@@ -8,6 +8,7 @@
     <div class="home-dashboard">
         <section class="home-search-section border-b border-blue-900 bg-blue-950 px-4 py-6 sm:px-6 lg:px-8">
             <div class="mx-auto max-w-7xl">
+                <h1 class="mb-3 text-base font-extrabold leading-snug text-white sm:text-lg">Osmaniye Satılık ve Kiralık Emlak İlanları</h1>
                 <form method="GET" action="{{ route('listings.index') }}" class="home-search-form grid items-end gap-3 rounded-2xl bg-white p-4 shadow-lg sm:grid-cols-2 lg:grid-cols-9" data-location-selects data-search-voice>
                     <div class="home-search-keyword lg:col-span-2"><label for="home-q" class="mb-1 block text-xs font-bold text-blue-950">Kelime / İlan No</label><div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-blue-900"></i><input id="home-q" name="q" type="search" placeholder="Örn: 3+1 Daire, Arsa..." class="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-3 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200"></div></div>
                     <div class="home-search-type"><label for="home-category" class="mb-1 block text-xs font-bold text-blue-950">Gayrimenkul Tipi</label><select id="home-category" name="category" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700"><option value="">Tümü</option>@foreach(\App\Models\Setting::get('options_category', ['Konut', 'Arsa', 'İşyeri']) as $option)<option value="{{ $option }}">{{ $option }}</option>@endforeach</select></div>
@@ -90,7 +91,7 @@
             <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
                 <section class="min-w-0">
                     <div class="mb-5 flex items-end justify-between gap-3 border-b border-blue-100 pb-3">
-                        <div><h1 class="text-xl font-extrabold text-blue-950 sm:text-2xl">Öne Çıkan İlanlar</h1><p class="mt-1 hidden text-xs text-slate-500 sm:block">En son eklenen güncel gayrimenkul fırsatları</p></div>
+                        <div><h2 class="text-xl font-extrabold text-blue-950 sm:text-2xl">Öne Çıkan İlanlar</h2><p class="mt-1 hidden text-xs text-slate-500 sm:block">En son eklenen güncel gayrimenkul fırsatları</p></div>
                         <details class="relative" data-display-settings><summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-950 shadow-sm [&::-webkit-details-marker]:hidden"><i class="fa-solid fa-sliders text-orange-500"></i><span>Gösterim Ayarları</span></summary><div class="absolute right-0 top-full z-20 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-3 shadow-xl"><p class="mb-2 text-xs font-bold text-slate-600">Gösterilecek ilan</p><div class="grid grid-cols-2 gap-2"><button type="button" data-listing-count="3" class="rounded-lg border px-3 py-2 text-xs font-bold">3 ilan</button><button type="button" data-listing-count="6" class="rounded-lg border px-3 py-2 text-xs font-bold">6 ilan</button></div></div></details>
                     </div>
 
@@ -117,6 +118,16 @@
                 </aside>
             </div>
         </main>
+
+        {{-- SEO: arama motorları ve ziyaretçiler için kısa tanıtım metni --}}
+        <section class="home-seo-intro border-t border-blue-100 bg-white px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="home-seo-intro-title">
+            <div class="mx-auto max-w-7xl text-sm leading-7 text-slate-600">
+                <h2 id="home-seo-intro-title" class="mb-3 text-lg font-extrabold text-blue-950">Osmaniye'de Güvenilir Emlak: Ziyade Emlak</h2>
+                <p>ZYDEMLAK, Osmaniye merkezli Ziyade Emlak'ın emlak ilan ve haber sitesidir. Osmaniye Merkez, Kadirli, Düziçi, Bahçe, Hasanbeyli, Sumbas ve Toprakkale'de <a href="{{ route('listings.index', ['type' => 'Satılık']) }}" class="font-semibold text-blue-900 underline hover:text-orange-600">satılık</a> ve <a href="{{ route('listings.index', ['type' => 'Kiralık']) }}" class="font-semibold text-blue-900 underline hover:text-orange-600">kiralık</a> daire, müstakil ev, arsa, tarla ve iş yeri ilanlarını tek yerde bulabilirsiniz.</p>
+                <p class="mt-3">İlanlarımız EİDS (Elektronik İlan Doğrulama Sistemi) ile doğrulanır; böylece ilanın gerçekten mülk sahibinin onayıyla yayınlandığından emin olursunuz. <a href="{{ route('projects.index') }}" class="font-semibold text-blue-900 underline hover:text-orange-600">Projeler haritası</a> ile ada/parsel bilgilerini inceleyebilir, kira artış oranı ve değer artışı kazancı hesaplamalarını ücretsiz yapabilir, <a href="{{ route('blogs.index') }}" class="font-semibold text-blue-900 underline hover:text-orange-600">emlak haberlerini</a> takip edebilirsiniz.</p>
+                <p class="mt-3">Mülkünüzü satmak veya kiraya vermek için <a href="{{ url('/portal/listings/create') }}" class="font-semibold text-blue-900 underline hover:text-orange-600">ücretsiz ilan verebilir</a>, bilgi almak için <a href="{{ route('contact') }}" class="font-semibold text-blue-900 underline hover:text-orange-600">bize ulaşabilirsiniz</a>: 0530 360 77 69.</p>
+            </div>
+        </section>
     </div>
 
     @push('scripts')

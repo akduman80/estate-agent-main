@@ -1,2 +1,15 @@
 User-agent: *
-Disallow:
+Disallow: /portal
+Disallow: /admin
+Disallow: /hesap
+Disallow: /hesabim
+Disallow: /eids/
+Disallow: /api/
+Disallow: /mobile-draft-media/
+Disallow: /sifremi-unuttum
+Disallow: /sifre-sifirla
+Disallow: /e-posta-dogrula
+Disallow: /iki-asamali-dogrulama
+Disallow: /telefon-dogrula
+
+Sitemap: https://www.zydemlak.com/sitemap.xml

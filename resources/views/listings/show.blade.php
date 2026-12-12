@@ -70,7 +70,7 @@
     }
 @endphp
 
-<x-layouts.modern :hide-contact="!empty($details['hide_phone'])" :title="$listing->title.' | ZİYADE EMLAK'" :description="$socialDescription">
+<x-layouts.modern :hide-contact="!empty($details['hide_phone'])" :listing-page="true" :title="$listing->title.' | ZİYADE EMLAK'" :description="$socialDescription">
     @push('head')
         <meta property="og:type" content="product">
         <meta property="og:title" content="{{ $listing->title }}">
@@ -89,6 +89,59 @@
         <meta name="twitter:image" content="{{ $socialImage['url'] }}">
         <meta name="twitter:image:alt" content="{{ $listing->title }}">
         <link rel="canonical" href="{{ $canonicalUrl }}">
+        @if(!empty($isPreview))
+            <meta name="robots" content="noindex, nofollow">
+        @else
+            <meta name="robots" content="index, follow, max-image-preview:large">
+        @endif
+        @php
+            $seoListingLd = array_filter([
+                '@context' => 'https://schema.org',
+                '@type' => 'RealEstateListing',
+                'name' => $listing->title,
+                'description' => $socialDescription,
+                'url' => $canonicalUrl,
+                'image' => $images->pluck('url')->take(10)->map(fn ($u) => \Illuminate\Support\Str::startsWith($u, ['http://', 'https://']) ? $u : url($u))->values()->all(),
+                'datePosted' => ($listing->published_at ?? $listing->created_at)?->toAtomString(),
+                'category' => trim(($listing->type ?? '').' '.($listing->category ?? '')) ?: null,
+                'offers' => is_numeric($listing->price) && (float) $listing->price > 0 ? [
+                    '@type' => 'Offer',
+                    'price' => (float) $listing->price,
+                    'priceCurrency' => $listing->currency ?: 'TRY',
+                    'availability' => 'https://schema.org/InStock',
+                    'businessFunction' => str_contains(mb_strtolower((string) $listing->type), 'kira') ? 'http://purl.org/goodrelations/v1#LeaseOut' : 'http://purl.org/goodrelations/v1#Sell',
+                ] : null,
+                'contentLocation' => $location !== '' ? [
+                    '@type' => 'Place',
+                    'name' => $location,
+                    'address' => array_filter([
+                        '@type' => 'PostalAddress',
+                        'addressLocality' => $listing->district_name,
+                        'addressRegion' => $listing->city_name,
+                        'addressCountry' => 'TR',
+                    ]),
+                    'geo' => (empty($details['hide_location']) && is_numeric($details['latitude'] ?? null) && is_numeric($details['longitude'] ?? null)) ? [
+                        '@type' => 'GeoCoordinates',
+                        'latitude' => (float) $details['latitude'],
+                        'longitude' => (float) $details['longitude'],
+                    ] : null,
+                ] : null,
+            ], fn ($value) => $value !== null && $value !== '' && $value !== []);
+            if (isset($seoListingLd['contentLocation']['geo']) && $seoListingLd['contentLocation']['geo'] === null) {
+                unset($seoListingLd['contentLocation']['geo']);
+            }
+            $seoBreadcrumbLd = [
+                '@context' => 'https://schema.org',
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Anasayfa', 'item' => $socialPreview->url('home', [])],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => 'Tüm İlanlar', 'item' => $socialPreview->url('listings.index', [])],
+                    ['@type' => 'ListItem', 'position' => 3, 'name' => $listing->title, 'item' => $canonicalUrl],
+                ],
+            ];
+        @endphp
+        <script type="application/ld+json">{!! json_encode($seoListingLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+        <script type="application/ld+json">{!! json_encode($seoBreadcrumbLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
     @endpush
 
     <main class="flex-1">

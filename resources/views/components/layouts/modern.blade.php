@@ -1,4 +1,4 @@
-@props(['hideContact' => false, 'title' => 'ZYDEMLAK', 'description' => 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.'])
+@props(['hideContact' => false, 'listingPage' => false, 'title' => 'ZYDEMLAK', 'description' => 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.'])
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -17,6 +17,75 @@
             ->sortBy(fn ($document) => (int) ($document['sort'] ?? 0))
             ->values();
     @endphp
+
+    {{-- SEO: varsayılan canonical, paylaşım kartı ve kurum bilgisi (ilan sayfası kendi etiketlerini ekler) --}}
+    @php
+        $seoOrigin = rtrim((string) config('app.url'), '/');
+        if (app()->environment('production')) {
+            $seoOrigin = preg_replace('~^http:~', 'https:', $seoOrigin);
+        }
+        $seoCurrentUrl = $seoOrigin.'/'.ltrim(request()->path() === '/' ? '' : request()->path(), '/');
+        $seoNoindex = request()->routeIs('register', 'register.*', 'password.*', 'verification.*', 'two-factor.*', 'phone.*', 'account.*', 'login');
+        $seoLogoAbsolute = str_starts_with($logoUrl, 'http') ? $logoUrl : $seoOrigin.'/'.ltrim($logoUrl, '/');
+    @endphp
+    @unless($listingPage)
+        <meta name="robots" content="{{ $seoNoindex ? 'noindex, follow' : 'index, follow, max-image-preview:large' }}">
+        <link rel="canonical" href="{{ $seoCurrentUrl }}">
+        <meta property="og:type" content="website">
+        <meta property="og:locale" content="tr_TR">
+        <meta property="og:site_name" content="ZİYADE EMLAK">
+        <meta property="og:title" content="{{ $title ?? 'ZYDEMLAK' }}">
+        <meta property="og:description" content="{{ $description ?? 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.' }}">
+        <meta property="og:url" content="{{ $seoCurrentUrl }}">
+        <meta property="og:image" content="{{ $seoLogoAbsolute }}">
+        <meta name="twitter:card" content="summary">
+        <meta name="twitter:title" content="{{ $title ?? 'ZYDEMLAK' }}">
+        <meta name="twitter:description" content="{{ $description ?? 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.' }}">
+    @endunless
+    @if(request()->routeIs('home'))
+        @php
+            $seoHomeLd = [
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'RealEstateAgent',
+                    '@id' => $seoOrigin.'/#organization',
+                    'name' => 'Ziyade Emlak',
+                    'alternateName' => 'ZYDEMLAK',
+                    'url' => $seoOrigin.'/',
+                    'logo' => $seoLogoAbsolute,
+                    'image' => $seoLogoAbsolute,
+                    'telephone' => '+90 530 360 77 69',
+                    'email' => $siteEmail,
+                    'address' => [
+                        '@type' => 'PostalAddress',
+                        'streetAddress' => 'Kazım Karabekir Mah., Beycioğlu Ali Ağa Cad. No: 100/A',
+                        'addressLocality' => 'Merkez',
+                        'addressRegion' => 'Osmaniye',
+                        'postalCode' => '80010',
+                        'addressCountry' => 'TR',
+                    ],
+                    'areaServed' => ['@type' => 'City', 'name' => 'Osmaniye'],
+                ],
+                [
+                    '@type' => 'WebSite',
+                    '@id' => $seoOrigin.'/#website',
+                    'name' => 'ZYDEMLAK',
+                    'alternateName' => 'Ziyade Emlak',
+                    'url' => $seoOrigin.'/',
+                    'inLanguage' => 'tr-TR',
+                    'publisher' => ['@id' => $seoOrigin.'/#organization'],
+                    'potentialAction' => [
+                        '@type' => 'SearchAction',
+                        'target' => ['@type' => 'EntryPoint', 'urlTemplate' => $seoOrigin.'/ilanlar?q={search_term_string}'],
+                        'query-input' => 'required name=search_term_string',
+                    ],
+                ],
+            ],
+        ];
+        @endphp
+        <script type="application/ld+json">{!! json_encode($seoHomeLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+    @endif
 
     <link rel="icon" href="{{ $logoUrl }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">

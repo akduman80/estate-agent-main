@@ -26,6 +26,7 @@ use App\Http\Controllers\ProjectController;
 use App\Livewire\BlogList;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/sitemap.xml', \App\Http\Controllers\SitemapController::class)->name('sitemap');
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::view('/harfzade', 'games.harfzade')->name('games.harfzade');
 Route::view('/hediyelik', 'gifts.index')->name('gifts.index');
