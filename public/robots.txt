@@ -12,4 +12,4 @@ Disallow: /e-posta-dogrula
 Disallow: /iki-asamali-dogrulama
 Disallow: /telefon-dogrula
 
-Sitemap: https://www.zydemlak.com/sitemap.xml
+Sitemap: https://zydemlak.com/sitemap.xml
