@@ -1,4 +1,12 @@
-<x-layouts.modern :title="$post->title.' | ZYDEMLAK'" :description="strip_tags($post->summary ?? '') ?: \Illuminate\Support\Str::limit(strip_tags($post->content), 155)">
+@php
+    $seoPlain = fn ($html) => \Illuminate\Support\Str::squish(html_entity_decode(strip_tags(preg_replace('~</(?:p|div|li|h[1-6])>|<br\s*/?>~i', ' ', (string) $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    $seoDescription = \Illuminate\Support\Str::limit($seoPlain($post->summary) ?: $seoPlain($post->content) ?: $post->title, 158);
+    $seoPostUrl = rtrim((string) config('app.url'), '/').route('blogs.show', $post->slug, false);
+    if (app()->environment('production')) {
+        $seoPostUrl = preg_replace('~^http:~', 'https:', $seoPostUrl);
+    }
+@endphp
+<x-layouts.modern :title="$post->title.' | ZYDEMLAK'" :description="$seoDescription">
     @php
         $imageUrl = $post->news_poster_url ?: asset('fe-assets/assets/img/blog2.jpg');
         $publishedDate = ($post->published_at ?? $post->created_at)?->copy()->timezone('Europe/Istanbul')->locale('tr')->translatedFormat('d F Y');
@@ -10,11 +18,34 @@
         <style>
             .article-content h1 { margin: 1.5rem 0 1rem; font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 800; line-height: 1.3; color: #172554; overflow-wrap: anywhere; }
         </style>
+        @php
+            $seoImageAbsolute = \Illuminate\Support\Str::startsWith($imageUrl, ['http://', 'https://']) ? $imageUrl : url($imageUrl);
+            $seoArticleLd = array_filter([
+                '@context' => 'https://schema.org',
+                '@type' => 'NewsArticle',
+                'headline' => \Illuminate\Support\Str::limit($post->title, 110, ''),
+                'description' => $seoDescription,
+                'image' => [$seoImageAbsolute],
+                'datePublished' => ($post->published_at ?? $post->created_at)?->toAtomString(),
+                'dateModified' => ($post->updated_at ?? $post->published_at ?? $post->created_at)?->toAtomString(),
+                'mainEntityOfPage' => $seoPostUrl,
+                'inLanguage' => 'tr-TR',
+                'author' => ['@type' => 'Organization', 'name' => 'Ziyade Emlak', 'url' => url('/')],
+                'publisher' => ['@type' => 'Organization', 'name' => 'Ziyade Emlak', 'url' => url('/')],
+            ], fn ($value) => $value !== null && $value !== '');
+        @endphp
         <meta property="og:type" content="article">
+        <meta property="og:locale" content="tr_TR">
+        <meta property="og:site_name" content="ZİYADE EMLAK">
         <meta property="og:title" content="{{ $post->title }}">
-        <meta property="og:description" content="{{ strip_tags($post->summary ?? '') ?: \Illuminate\Support\Str::limit(strip_tags($post->content), 155) }}">
-        <meta property="og:image" content="{{ $imageUrl }}">
-        <meta property="og:url" content="{{ route('blogs.show', $post->slug) }}">
+        <meta property="og:description" content="{{ $seoDescription }}">
+        <meta property="og:image" content="{{ $seoImageAbsolute }}">
+        <meta property="og:url" content="{{ $seoPostUrl }}">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:title" content="{{ $post->title }}">
+        <meta name="twitter:description" content="{{ $seoDescription }}">
+        <meta name="twitter:image" content="{{ $seoImageAbsolute }}">
+        <script type="application/ld+json">{!! json_encode($seoArticleLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
         @if($post->news_video_url && $post->news_poster_url && !empty($post->news_media['duration']))
             <script type="application/ld+json">{!! json_encode([
                 '@context' => 'https://schema.org', '@type' => 'VideoObject',

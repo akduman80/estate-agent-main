@@ -12,7 +12,16 @@
     $slideCount = $gallery->count() + (($videoUrl || $youtubeId) ? 1 : 0);
     $statusLabel = match ($project->status) { 'planning' => 'Planlanıyor', 'completed' => 'Tamamlandı', default => 'Devam Ediyor' };
 @endphp
-<x-layouts.modern :title="$project->title.' | ZYDEMLAK'" :description="strip_tags($project->summary ?? '')">
+@php
+    $seoProjectPlain = fn ($html) => \Illuminate\Support\Str::squish(html_entity_decode(strip_tags(preg_replace('~</(?:p|div|li|h[1-6])>|<br\s*/?>~i', ' ', (string) $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    $seoProjectDescription = \Illuminate\Support\Str::limit(
+        $seoProjectPlain($project->summary)
+            ?: $seoProjectPlain($project->content)
+            ?: trim($project->title.($project->location ? ' - '.$project->location : '').'. '.($project->developer_name ? $project->developer_name.' projesi. ' : '').'Proje detayları, fotoğraflar ve konum bilgisi ZYDEMLAK\'ta.'),
+        158
+    );
+@endphp
+<x-layouts.modern :title="$project->title.' | ZYDEMLAK'" :description="$seoProjectDescription" :image="$gallery->first()">
     <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
         <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <section data-project-slider class="relative bg-slate-950" aria-label="{{ $project->title }} fotoğraf galerisi" tabindex="0">

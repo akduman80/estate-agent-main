@@ -1,4 +1,4 @@
-@props(['hideContact' => false, 'listingPage' => false, 'title' => 'ZYDEMLAK', 'description' => 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.'])
+@props(['hideContact' => false, 'listingPage' => false, 'title' => 'ZYDEMLAK', 'description' => 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.', 'image' => null])
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -28,17 +28,23 @@
         $seoNoindex = request()->routeIs('register', 'register.*', 'password.*', 'verification.*', 'two-factor.*', 'phone.*', 'account.*', 'login');
         $seoLogoAbsolute = str_starts_with($logoUrl, 'http') ? $logoUrl : $seoOrigin.'/'.ltrim($logoUrl, '/');
     @endphp
+    @php
+        $seoImage = filled($image) ? (str_starts_with($image, 'http') ? $image : $seoOrigin.'/'.ltrim($image, '/')) : $seoLogoAbsolute;
+    @endphp
     @unless($listingPage)
         <meta name="robots" content="{{ $seoNoindex ? 'noindex, follow' : 'index, follow, max-image-preview:large' }}">
         <link rel="canonical" href="{{ $seoCurrentUrl }}">
+    @endunless
+    @unless($listingPage || request()->routeIs('listings.show', 'blogs.show'))
         <meta property="og:type" content="website">
         <meta property="og:locale" content="tr_TR">
         <meta property="og:site_name" content="ZİYADE EMLAK">
         <meta property="og:title" content="{{ $title ?? 'ZYDEMLAK' }}">
         <meta property="og:description" content="{{ $description ?? 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.' }}">
         <meta property="og:url" content="{{ $seoCurrentUrl }}">
-        <meta property="og:image" content="{{ $seoLogoAbsolute }}">
-        <meta name="twitter:card" content="summary">
+        <meta property="og:image" content="{{ $seoImage }}">
+        <meta name="twitter:card" content="{{ filled($image) ? 'summary_large_image' : 'summary' }}">
+        <meta name="twitter:image" content="{{ $seoImage }}">
         <meta name="twitter:title" content="{{ $title ?? 'ZYDEMLAK' }}">
         <meta name="twitter:description" content="{{ $description ?? 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.' }}">
     @endunless
