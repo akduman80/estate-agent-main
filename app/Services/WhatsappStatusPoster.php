@@ -19,6 +19,8 @@ use Illuminate\Support\Str;
  */
 class WhatsappStatusPoster
 {
+    private const SEND_TIMEOUT_SECONDS = 120;
+
     public function __construct(private EvolutionClient $client, private ListingSocialPreview $preview) {}
 
     public static function settings(): array
@@ -124,10 +126,10 @@ class WhatsappStatusPoster
                 $payload = ['type' => 'image', 'content' => $image['url'], 'caption' => $caption, 'allContacts' => true];
             }
             $path = '/message/sendStatus/'.$this->client->instancePath();
-            $response = $this->client->request('POST', $path, $payload);
+            $response = $this->client->request('POST', $path, $payload, timeout: self::SEND_TIMEOUT_SECONDS);
             if ($response->status() === 400) {
                 // Evolution v1 gövdeyi statusMessage içinde bekler.
-                $response = $this->client->request('POST', $path, ['statusMessage' => $payload]);
+                $response = $this->client->request('POST', $path, ['statusMessage' => $payload], timeout: self::SEND_TIMEOUT_SECONDS);
             }
             if ($response->successful()) {
                 $id = $response->json('key.id');

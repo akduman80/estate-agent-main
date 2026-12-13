@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Http;
 
 class EvolutionClient
 {
-    public function request(string $method, string $path, array $data = []): \Illuminate\Http\Client\Response
+    public function request(string $method, string $path, array $data = [], int $timeout = 12): \Illuminate\Http\Client\Response
     {
         $url = config('whatsapp.url');
         // Keep the privileged API credential on the local server only.
@@ -13,7 +13,7 @@ class EvolutionClient
             throw new \LogicException('whatsapp_configuration');
         }
         return Http::withHeaders(['apikey'=>config('whatsapp.key')])->acceptJson()
-            ->connectTimeout(3)->timeout(12)->send($method, rtrim($url,'/').$path, ['json'=>$data]);
+            ->connectTimeout(3)->timeout($timeout)->send($method, rtrim($url,'/').$path, ['json'=>$data]);
     }
     public function instancePath(): string { return rawurlencode(config('whatsapp.instance')); }
     public function state(): string
