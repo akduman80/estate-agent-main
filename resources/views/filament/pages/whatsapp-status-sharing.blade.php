@@ -1,0 +1,46 @@
+<x-filament-panels::page>
+    @php($stats = $this->stats())
+    <div class="grid gap-4 sm:grid-cols-3">
+        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"><div class="text-sm text-gray-500">Bugün paylaşılan</div><div class="text-2xl font-bold">{{ $stats['today'] }} / 4</div></div>
+        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"><div class="text-sm text-gray-500">Son 7 gün</div><div class="text-2xl font-bold">{{ $stats['week'] }} / 28</div></div>
+        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"><div class="text-sm text-gray-500">Son 30 gün</div><div class="text-2xl font-bold">{{ $stats['month'] }} / 120</div></div>
+    </div>
+
+    <form wire:submit="save" class="space-y-4">
+        {{ $this->form }}
+        <div class="flex flex-wrap gap-3">
+            <x-filament::button type="submit">Kaydet</x-filament::button>
+            <x-filament::button type="button" color="warning" wire:click="testShare" wire:confirm="Sıradaki 1 ilan şimdi WhatsApp Durum'unuzda paylaşılacak. Devam edilsin mi?">Şimdi 1 deneme paylaşımı yap</x-filament::button>
+        </div>
+    </form>
+
+    <x-filament::section heading="Sıradaki ilanlar">
+        <ol class="list-decimal space-y-1 pl-5 text-sm">
+            @forelse($this->upcoming() as $listing)
+                <li><a href="{{ route('listings.show', $listing->slug) }}" target="_blank" class="text-primary-600 hover:underline">{{ $listing->title }}</a></li>
+            @empty
+                <li class="list-none text-gray-500">Sırada ilan yok.</li>
+            @endforelse
+        </ol>
+    </x-filament::section>
+
+    <x-filament::section heading="Son paylaşımlar">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead><tr class="text-gray-500"><th class="py-2 pr-4">Tarih</th><th class="py-2 pr-4">Saat dilimi</th><th class="py-2 pr-4">İlan</th><th class="py-2 pr-4">Durum</th></tr></thead>
+                <tbody>
+                @forelse($this->shares() as $share)
+                    <tr class="border-t border-gray-100 dark:border-white/10">
+                        <td class="py-2 pr-4">{{ $share->created_at?->timezone('Europe/Istanbul')->format('d.m.Y H:i') }}</td>
+                        <td class="py-2 pr-4">{{ $share->is_test ? 'Deneme' : ($share->slot ?? '-') }}</td>
+                        <td class="py-2 pr-4">{{ $share->listing?->title ?? 'Silinmiş ilan' }}</td>
+                        <td class="py-2 pr-4">{{ ['accepted' => 'Paylaşıldı', 'sending' => 'Gönderiliyor', 'uncertain' => 'Belirsiz', 'failed' => 'Başarısız'][$share->status] ?? $share->status }}{{ $share->error_code ? ' ('.$share->error_code.')' : '' }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="4" class="py-3 text-gray-500">Henüz paylaşım yok.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+    </x-filament::section>
+</x-filament-panels::page>

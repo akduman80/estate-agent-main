@@ -48,3 +48,11 @@ Schedule::command('news:auto')
     ->name('auto-news')
     ->withoutOverlapping(30)
     ->runInBackground();
+
+// WhatsApp Durum: ayarlı saatlerde (varsayılan 09:00 ve 19:00, Türkiye saati) ilan paylaşır.
+// Komut her 5 dakikada bakar; her saat dilimi günde bir kez çalışır. Ayarlar: Admin > Sistem > WhatsApp Durum Paylaşımı.
+Schedule::command('whatsapp:status')
+    ->everyFiveMinutes()
+    ->name('whatsapp-status')
+    ->withoutOverlapping(30)
+    ->runInBackground();
