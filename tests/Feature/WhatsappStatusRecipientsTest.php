@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Filament\Pages\WhatsappStatusSharing;
 use App\Models\Listing;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappStatusShare;
 use App\Services\WhatsappStatusPoster;
@@ -22,6 +23,7 @@ class WhatsappStatusRecipientsTest extends TestCase
     {
         config(['whatsapp.url' => 'http://127.0.0.1', 'whatsapp.instance' => 'test', 'whatsapp.key' => 'fake']);
         WhatsappStatusPoster::saveSettings(['mode' => 'text', 'max_recipients' => 3]);
+        Setting::create(['key' => 'wa_status_recipient_offset', 'value' => 2]);
         Http::preventStrayRequests();
         Http::fake([
             '*/instance/fetchInstances*' => Http::response([['name' => 'test', 'ownerJid' => '100:2@s.whatsapp.net']]),
@@ -46,6 +48,45 @@ class WhatsappStatusRecipientsTest extends TestCase
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/message/sendStatus/test')
             && $request['allContacts'] === false
             && $request['statusJidList'] === ['103@s.whatsapp.net', '102@s.whatsapp.net', '105@s.whatsapp.net']);
+        $this->assertSame(2, Setting::get('wa_status_recipient_offset'));
+    }
+
+    public function test_status_rotates_saved_individual_contacts_when_recent_chats_are_empty(): void
+    {
+        config(['whatsapp.url' => 'http://127.0.0.1', 'whatsapp.instance' => 'test', 'whatsapp.key' => 'fake']);
+        WhatsappStatusPoster::saveSettings(['enabled' => true, 'mode' => 'text', 'max_recipients' => 2]);
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/instance/fetchInstances*' => Http::response([['name' => 'test', 'ownerJid' => '100:2@s.whatsapp.net']]),
+            '*/chat/findChats/test' => Http::response([]),
+            '*/chat/findContacts/test' => Http::response([
+                ['remoteJid' => '105@s.whatsapp.net'],
+                ['remoteJid' => '101@g.us'],
+                ['remoteJid' => '103@s.whatsapp.net', 'isSaved' => true],
+                ['remoteJid' => '100@s.whatsapp.net'],
+                ['remoteJid' => 'status@broadcast'],
+                ['remoteJid' => '101@s.whatsapp.net'],
+                ['remoteJid' => '104@s.whatsapp.net', 'isSaved' => false],
+                ['remoteJid' => '103@s.whatsapp.net'],
+            ]),
+            '*/message/sendStatus/test' => Http::response(['key' => ['remoteJid' => 'status@broadcast', 'id' => 'test-id']], 201),
+        ]);
+
+        foreach ([2, 1, 0] as $index => $offset) {
+            $this->assertTrue(app(WhatsappStatusPoster::class)->post(
+                $this->listing('durum-rotasyon-'.$index),
+                '09:00',
+                false,
+            ));
+            $this->assertSame($offset, Setting::get('wa_status_recipient_offset'));
+        }
+
+        $requests = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/message/sendStatus/test'));
+        $this->assertSame([
+            ['101@s.whatsapp.net', '103@s.whatsapp.net'],
+            ['105@s.whatsapp.net', '101@s.whatsapp.net'],
+            ['103@s.whatsapp.net', '105@s.whatsapp.net'],
+        ], $requests->map(fn (array $pair) => $pair[0]['statusJidList'])->values()->all());
     }
 
     public function test_status_is_never_sent_without_eligible_recipients(): void
@@ -86,12 +127,12 @@ class WhatsappStatusRecipientsTest extends TestCase
         $this->assertFalse($settings['enabled']);
     }
 
-    private function listing(): Listing
+    private function listing(string $slug = 'durum-denemesi'): Listing
     {
         return Listing::withoutEvents(fn () => Listing::create([
             'user_id' => User::factory()->create()->id,
             'title' => 'Durum denemesi',
-            'slug' => 'durum-denemesi',
+            'slug' => $slug,
             'price' => 1000000,
             'type' => 'Satılık',
             'category' => 'Arsa',

@@ -6,6 +6,7 @@ use App\Models\Listing;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappStatusShare;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +23,7 @@ class WhatsappStatusPoster
 {
     private const SEND_TIMEOUT_SECONDS = 120;
     public const DEFAULT_MAX_RECIPIENTS = 300;
+    private const RECIPIENT_OFFSET_KEY = 'wa_status_recipient_offset';
 
     public function __construct(private EvolutionClient $client, private ListingSocialPreview $preview) {}
 
@@ -122,7 +124,7 @@ class WhatsappStatusPoster
         }
         try {
             $recipients = $this->statusRecipients($settings['max_recipients']);
-        } catch (ConnectionException | \RuntimeException) {
+        } catch (ConnectionException | LockTimeoutException | \RuntimeException) {
             $share->update(['status' => 'failed', 'error_code' => 'recipient_lookup_failed']);
 
             return false;
@@ -204,10 +206,38 @@ class WhatsappStatusPoster
         if ($recipients->count() < $limit) {
             $contacts = collect($this->recipientRows('POST', '/chat/findContacts/'.$instance))
                 ->reject(static fn (array $contact) => ($contact['isSaved'] ?? null) === false);
-            $recipients = $recipients->concat($personalJids($contacts))->uniqueStrict();
+            $contactJids = $personalJids($contacts);
+            if ($recipients->isEmpty()) {
+                return $this->rotateContacts($contactJids, $limit);
+            }
+
+            $recipients = $recipients->concat($contactJids)->uniqueStrict();
         }
 
         return $recipients->take($limit)->values()->all();
+    }
+
+    /** @return list<string> */
+    private function rotateContacts(Collection $contacts, int $limit): array
+    {
+        $contacts = $contacts->sort(SORT_STRING)->values();
+        $count = $contacts->count();
+        if ($count === 0) {
+            return [];
+        }
+
+        // Reserve the next batch before sending so overlapping posts cannot pick it twice.
+        return Cache::lock('whatsapp-status:recipient-offset', 30)->block(5, function () use ($contacts, $count, $limit): array {
+            $storedOffset = Setting::where('key', self::RECIPIENT_OFFSET_KEY)->first()?->value;
+            $offset = max(0, (int) $storedOffset) % $count;
+            $size = min($limit, $count);
+            $batch = $contacts->slice($offset, $size);
+            $wrappedCount = $size - $batch->count();
+
+            self::saveSettings(['recipient_offset' => ($offset + $size) % $count]);
+
+            return $batch->concat($contacts->take($wrappedCount))->values()->all();
+        });
     }
 
     private function recipientRows(string $method, string $path): array
