@@ -14,6 +14,17 @@ class ListingController extends Controller
 {
     public function index(Request $request): View
     {
+        return $this->listingIndex($request);
+    }
+
+    /**
+     * @param  array<string, string|null>  $forced  SEO açılış sayfalarının sabit filtreleri (il, ilçe, durum, tür)
+     */
+    public function listingIndex(Request $request, array $forced = []): View
+    {
+        $filter = fn (string $key): string => array_key_exists($key, $forced) && filled($forced[$key])
+            ? (string) $forced[$key]
+            : ($request->filled($key) ? (string) $request->string($key) : '');
         $search = trim((string) $request->input('q', ''));
 
         $listings = Listing::query()
@@ -36,11 +47,11 @@ class ListingController extends Controller
                         ->orWhere('eids_document_no', 'like', '%'.$search.'%');
                 });
             })
-            ->when($request->filled('city'), fn ($query) => $query->where('city_id', (string) $request->string('city')))
-            ->when($request->filled('district'), fn ($query) => $query->where('district_id', (string) $request->string('district')))
-            ->when($request->filled('neighborhood'), fn ($query) => $query->where('neighborhood_id', (string) $request->string('neighborhood')))
-            ->when($request->filled('type'), fn ($query) => $query->where('type', (string) $request->string('type')))
-            ->when($request->filled('category'), fn ($query) => $query->where('category', (string) $request->string('category')))
+            ->when($filter('city') !== '', fn ($query) => $query->where('city_id', $filter('city')))
+            ->when($filter('district') !== '', fn ($query) => $query->where('district_id', $filter('district')))
+            ->when($filter('neighborhood') !== '', fn ($query) => $query->where('neighborhood_id', $filter('neighborhood')))
+            ->when($filter('type') !== '', fn ($query) => $query->where('type', $filter('type')))
+            ->when($filter('category') !== '', fn ($query) => $query->where('category', $filter('category')))
             ->when($request->filled('min_price'), fn ($query) => $query->where('price', '>=', $request->input('min_price')))
             ->when($request->filled('max_price'), fn ($query) => $query->where('price', '<=', $request->input('max_price')))
             ->when($request->filled('min_area'), fn ($query) => $query->where('square_meters', '>=', $request->input('min_area')))

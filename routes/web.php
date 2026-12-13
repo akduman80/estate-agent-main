@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/sitemap.xml', \App\Http\Controllers\SitemapController::class)->name('sitemap');
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::view('/harfzade', 'games.harfzade')->name('games.harfzade');
+Route::get('/emlak/{slug}', \App\Http\Controllers\SeoLandingController::class)->where('slug', 'osmaniye(-[a-z0-9]+)*')->name('seo.landing');
 Route::view('/hediyelik', 'gifts.index')->name('gifts.index');
 Route::get('/anketler/aktif', [PollVoteController::class, 'active'])->name('polls.active');
 
@@ -38,6 +39,12 @@ Route::post('/anketler/{poll}/oy', PollVoteController::class)
 
 Route::get('/haberler', BlogList::class)->name('blogs.index');
 Route::get('/haberler/{post:slug}', [BlogController::class, 'show'])->name('blogs.show');
+Route::get('/haberler/{post:slug}/paylasim-gorseli', function (\App\Models\Post $post) {
+    abort_unless($post->status === 'published', 404);
+    $url = $post->news_poster_url ?: asset('fe-assets/assets/img/blog2.jpg');
+
+    return redirect()->away($url, 302)->header('Cache-Control', 'public, max-age=300');
+})->name('blogs.share-image');
 
 Route::get('/projeler', [ProjectController::class, 'index'])->name('projects.index');
 Route::get('/harita', fn () => view('shared-map', ['mapRecords' => \App\Services\SharedMapRecords::records()]))->name('shared-map');

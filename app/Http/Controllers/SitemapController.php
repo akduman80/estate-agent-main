@@ -50,6 +50,19 @@ class SitemapController extends Controller
         $this->collect($urls, fn () => Project::query()->published()->latest('updated_at')->get(['id', 'slug', 'updated_at']),
             'projects.show', 'project', 'weekly', '0.7');
 
+        try {
+            foreach (\App\Support\SeoLandings::available() as $landing) {
+                $urls[] = [
+                    'loc' => $this->absolute(parse_url($landing['url'], PHP_URL_PATH)),
+                    'lastmod' => null,
+                    'changefreq' => 'daily',
+                    'priority' => $landing['district'] === null && $landing['category'] === null ? '0.8' : '0.7',
+                ];
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
         $lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
 
         foreach ($urls as $url) {

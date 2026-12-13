@@ -1,4 +1,4 @@
-@props(['hideContact' => false, 'listingPage' => false, 'title' => 'ZYDEMLAK', 'description' => 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.', 'image' => null])
+@props(['hideContact' => false, 'listingPage' => false, 'title' => 'ZYDEMLAK', 'description' => 'Osmaniye emlak ilanları ve güncel gayrimenkul haberleri.', 'image' => null, 'noindex' => false])
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -32,7 +32,7 @@
         $seoImage = filled($image) ? (str_starts_with($image, 'http') ? $image : $seoOrigin.'/'.ltrim($image, '/')) : $seoLogoAbsolute;
     @endphp
     @unless($listingPage)
-        <meta name="robots" content="{{ $seoNoindex ? 'noindex, follow' : 'index, follow, max-image-preview:large' }}">
+        <meta name="robots" content="{{ ($seoNoindex || $noindex) ? 'noindex, follow' : 'index, follow, max-image-preview:large' }}">
         <link rel="canonical" href="{{ $seoCurrentUrl }}">
     @endunless
     @unless($listingPage || request()->routeIs('listings.show', 'blogs.show'))

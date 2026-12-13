@@ -20,6 +20,12 @@
         </style>
         @php
             $seoImageAbsolute = \Illuminate\Support\Str::startsWith($imageUrl, ['http://', 'https://']) ? $imageUrl : url($imageUrl);
+            if (str_contains($seoImageAbsolute, 'expires=') || str_contains($seoImageAbsolute, 'signature=')) {
+                $seoImageAbsolute = rtrim((string) config('app.url'), '/').route('blogs.share-image', $post->slug, false);
+                if (app()->environment('production')) {
+                    $seoImageAbsolute = preg_replace('~^http:~', 'https:', $seoImageAbsolute);
+                }
+            }
             $seoArticleLd = array_filter([
                 '@context' => 'https://schema.org',
                 '@type' => 'NewsArticle',

@@ -165,11 +165,7 @@
                 <ul class="mt-3 flex flex-wrap gap-2">
                     @foreach ($districts as $district)
                         <li>
-                            @if ($cityId !== null && isset($districtIds[$district]))
-                                <a href="{{ route('listings.index', ['city' => $cityId, 'district' => $districtIds[$district]]) }}" class="{{ $districtClasses }} transition-colors hover:bg-blue-100">{{ $district }}</a>
-                            @else
-                                <span class="{{ $districtClasses }}">{{ $district }}</span>
-                            @endif
+                            <a href="{{ \App\Support\SeoLandings::url($district) }}" class="{{ $districtClasses }} transition-colors hover:bg-blue-100">{{ $district }}</a>
                         </li>
                     @endforeach
                 </ul>
@@ -177,8 +173,8 @@
                 <p class="mt-5 text-sm leading-relaxed text-slate-600">ZYDEMLAK, Osmaniye merkezli Ziyade Emlak'ın emlak ilan ve haber sitesidir. Osmaniye satılık daire, kiralık ev, satılık arsa ve tarla ilanlarını EİDS güvencesiyle burada bulabilir, mülkünüz için ücretsiz ilan verebilirsiniz.</p>
 
                 <div class="mt-6 grid grid-cols-2 gap-3">
-                    <a href="{{ route('listings.index', ['type' => 'Satılık']) }}" class="{{ $listingButtonClasses }}">Satılık ilanlar</a>
-                    <a href="{{ route('listings.index', ['type' => 'Kiralık']) }}" class="{{ $listingButtonClasses }}">Kiralık ilanlar</a>
+                    <a href="{{ \App\Support\SeoLandings::url(null, 'Satılık') }}" class="{{ $listingButtonClasses }}">Satılık ilanlar</a>
+                    <a href="{{ \App\Support\SeoLandings::url(null, 'Kiralık') }}" class="{{ $listingButtonClasses }}">Kiralık ilanlar</a>
                     <a href="{{ url('/portal/listings/create') }}" class="col-span-2 rounded-xl bg-orange-500 px-3 py-3.5 text-center text-sm font-bold text-blue-950 transition-colors hover:bg-orange-400 sm:text-base">
                         <i class="fa-solid fa-plus mr-1" aria-hidden="true"></i> Ücretsiz ilan ver
                     </a>
