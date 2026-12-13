@@ -66,9 +66,16 @@ class WhatsappStatusRecipientsTest extends TestCase
     public function test_supervisor_can_save_the_recipient_limit_with_automation_disabled(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
+        WhatsappStatusShare::create([
+            'listing_id' => $this->listing()->id,
+            'status' => 'accepted',
+            'is_test' => true,
+            'created_at' => '2026-12-13 18:15:00',
+        ]);
 
         Livewire::test(WhatsappStatusSharing::class)
             ->assertSee('Durumu görecek en fazla kişi')
+            ->assertSee('13.12.2026 21:15')
             ->assertSet('data.max_recipients', 300)
             ->set('data.max_recipients', 20)
             ->call('save')

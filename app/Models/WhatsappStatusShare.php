@@ -20,6 +20,7 @@ class WhatsappStatusShare extends Model
             'scheduled_at' => 'datetime',
             'shared_at' => 'datetime',
             'shared_on' => 'date',
+            'created_at' => 'datetime',
             'is_test' => 'boolean',
         ];
     }
