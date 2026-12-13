@@ -7,11 +7,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class WhatsappStatusShare extends Model
 {
-    protected $guarded = [];
+    public $timestamps = false;
+
+    protected $fillable = [
+        'listing_id', 'scheduled_at', 'position', 'shared_at',
+        'shared_on', 'slot', 'is_test', 'status', 'provider_id', 'error_code', 'created_at', 'updated_at',
+    ];
 
     protected function casts(): array
     {
-        return ['shared_on' => 'date', 'is_test' => 'boolean'];
+        return [
+            'scheduled_at' => 'datetime',
+            'shared_at' => 'datetime',
+            'shared_on' => 'date',
+            'is_test' => 'boolean',
+        ];
     }
 
     public function listing(): BelongsTo

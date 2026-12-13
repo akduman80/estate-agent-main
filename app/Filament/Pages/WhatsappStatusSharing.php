@@ -80,7 +80,9 @@ class WhatsappStatusSharing extends Page
     {
         abort_unless(static::canAccess(), 403);
 
-        return WhatsappStatusShare::with('listing:id,title,slug')->latest('id')->limit(20)->get();
+        return WhatsappStatusShare::with('listing:id,title,slug')
+            ->whereNotNull('status')->orWhereNotNull('shared_at')
+            ->orderByRaw('COALESCE(created_at, shared_at) DESC')->limit(20)->get();
     }
 
     public function upcoming()

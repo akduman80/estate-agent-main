@@ -56,3 +56,9 @@ Schedule::command('whatsapp:status')
     ->name('whatsapp-status')
     ->withoutOverlapping(30)
     ->runInBackground();
+
+Schedule::command('whatsapp-status:prepare')
+    ->everyFiveMinutes()
+    ->timezone(\App\Services\WhatsappStatusQueue::TIMEZONE)
+    ->between('09:00', '23:59')
+    ->withoutOverlapping(10);

@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappStatusShare;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -44,14 +45,19 @@ class WhatsappStatusPoster
     {
         $settings = self::settings();
         $today = now('Europe/Istanbul')->toDateString();
-        $sharedToday = WhatsappStatusShare::where('shared_on', $today)->whereIn('status', ['accepted', 'sending', 'uncertain'])->pluck('listing_id')->all();
-        $lastShared = WhatsappStatusShare::whereIn('status', ['accepted', 'uncertain'])
-            ->selectRaw('listing_id, MAX(created_at) as last_at')->groupBy('listing_id')->pluck('last_at', 'listing_id');
+        $startOfToday = now('Europe/Istanbul')->startOfDay()->utc();
+        $unavailable = WhatsappStatusShare::query()
+            ->where(fn ($query) => $query->whereNotNull('scheduled_at')->whereNull('shared_at'))
+            ->orWhere('shared_at', '>=', $startOfToday)
+            ->orWhere(fn ($query) => $query->where('shared_on', $today)->whereNotNull('status'));
+        $lastShared = WhatsappStatusShare::query()
+            ->whereNotNull('shared_at')->orWhereIn('status', ['accepted', 'uncertain'])
+            ->selectRaw('listing_id, COALESCE(shared_at, updated_at) as last_at')->pluck('last_at', 'listing_id');
 
         return Listing::query()->published()
             ->with('images')
             ->when($settings['only_own'], fn ($q) => $q->whereIn('user_id', $this->ownUserIds()))
-            ->whereNotIn('id', $sharedToday ?: [0])
+            ->whereNotIn('id', $unavailable->select('listing_id'))
             ->get()
             ->sortBy(fn (Listing $l) => isset($lastShared[$l->id])
                 ? '1-'.$lastShared[$l->id]
@@ -64,6 +70,10 @@ class WhatsappStatusPoster
     public function runSlot(string $slot): int
     {
         $settings = self::settings();
+        if (! $settings['enabled']) {
+            return 0;
+        }
+
         $today = now('Europe/Istanbul')->toDateString();
         $done = WhatsappStatusShare::where('shared_on', $today)->where('slot', $slot)->where('is_test', false)->count();
         $count = 0;
@@ -79,10 +89,31 @@ class WhatsappStatusPoster
 
     public function post(Listing $listing, ?string $slot, bool $isTest): bool
     {
-        $share = WhatsappStatusShare::create([
-            'listing_id' => $listing->id, 'slot' => $slot, 'is_test' => $isTest,
-            'shared_on' => now('Europe/Istanbul')->toDateString(), 'status' => 'sending',
-        ]);
+        if (! $isTest && ! self::settings()['enabled']) {
+            return false;
+        }
+
+        $now = now('Europe/Istanbul');
+        $today = $now->toDateString();
+        $share = Cache::lock('whatsapp-status:prepare', 60)->get(function () use ($listing, $slot, $isTest, $now, $today) {
+            $share = WhatsappStatusShare::firstOrNew(['listing_id' => $listing->id]);
+            if (($share->scheduled_at && ! $share->shared_at)
+                || $share->shared_at?->gte($now->copy()->startOfDay()->utc())
+                || ($share->status !== null && $share->shared_on?->toDateString() === $today)) {
+                return null;
+            }
+
+            $share->fill([
+                'slot' => $slot, 'is_test' => $isTest, 'shared_on' => $today, 'status' => 'sending',
+                'provider_id' => null, 'error_code' => null,
+                'created_at' => $now->copy()->utc(), 'updated_at' => $now->copy()->utc(),
+            ])->save();
+
+            return $share;
+        });
+        if (! $share instanceof WhatsappStatusShare) {
+            return false;
+        }
         $caption = $this->caption($listing);
         $mode = self::settings()['mode'];
 
@@ -103,6 +134,7 @@ class WhatsappStatusPoster
                 $accepted = is_string($id) && $id !== '' && $response->json('key.remoteJid') === 'status@broadcast';
                 $share->update([
                     'status' => $accepted ? 'accepted' : 'uncertain',
+                    'shared_at' => $accepted ? now()->utc() : $share->shared_at,
                     'provider_id' => is_string($id) ? substr($id, 0, 200) : null,
                     'error_code' => $accepted ? null : 'unconfirmed_status_response',
                 ]);

@@ -31,10 +31,10 @@
                 <tbody>
                 @forelse($this->shares() as $share)
                     <tr class="border-t border-gray-100 dark:border-white/10">
-                        <td class="py-2 pr-4">{{ $share->created_at?->timezone('Europe/Istanbul')->format('d.m.Y H:i') }}</td>
+                        <td class="py-2 pr-4">{{ ($share->created_at ?? $share->shared_at)?->timezone('Europe/Istanbul')->format('d.m.Y H:i') }}</td>
                         <td class="py-2 pr-4">{{ $share->is_test ? 'Deneme' : ($share->slot ?? '-') }}</td>
                         <td class="py-2 pr-4">{{ $share->listing?->title ?? 'Silinmiş ilan' }}</td>
-                        <td class="py-2 pr-4">{{ ['accepted' => 'Paylaşıldı', 'sending' => 'Gönderiliyor', 'uncertain' => 'Belirsiz', 'failed' => 'Başarısız'][$share->status] ?? $share->status }}{{ $share->error_code ? ' ('.$share->error_code.')' : '' }}</td>
+                        <td class="py-2 pr-4">{{ ['accepted' => 'Paylaşıldı', 'sending' => 'Gönderiliyor', 'uncertain' => 'Belirsiz', 'failed' => 'Başarısız'][$share->status] ?? ($share->shared_at ? 'Paylaşıldı' : $share->status) }}{{ $share->error_code ? ' ('.$share->error_code.')' : '' }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="4" class="py-3 text-gray-500">Henüz paylaşım yok.</td></tr>

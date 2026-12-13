@@ -18,9 +18,13 @@ class WhatsappStatus extends Command
         $now = now('Europe/Istanbul');
         $due = [];
         if (! $this->option('test')) {
+            if (! $settings['enabled']) {
+                return self::SUCCESS;
+            }
+
             if ($this->option('slot')) {
                 $due = [(string) $this->option('slot')];
-            } elseif ($settings['enabled']) {
+            } else {
                 foreach ($settings['slots'] as $slot) {
                     $at = $now->copy()->setTimeFromTimeString($slot);
                     // Zamanından sonraki 45 dakika içinde (sunucu gecikse de) çalışır; dilim günde bir kez dolar.
