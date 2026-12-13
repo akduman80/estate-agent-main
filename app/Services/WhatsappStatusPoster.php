@@ -6,6 +6,7 @@ use App\Models\Listing;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappStatusShare;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
 class WhatsappStatusPoster
 {
     private const SEND_TIMEOUT_SECONDS = 120;
+    public const DEFAULT_MAX_RECIPIENTS = 300;
 
     public function __construct(private EvolutionClient $client, private ListingSocialPreview $preview) {}
 
@@ -29,6 +31,7 @@ class WhatsappStatusPoster
             'enabled' => (bool) Setting::get('wa_status_enabled', false),
             'slots' => array_values(array_filter(array_map('trim', explode(',', (string) Setting::get('wa_status_slots', '09:00,19:00'))), fn ($s) => preg_match('/^\d{2}:\d{2}$/', $s))),
             'per_slot' => max(1, min(5, (int) Setting::get('wa_status_per_slot', 2))),
+            'max_recipients' => max(1, (int) Setting::get('wa_status_max_recipients', self::DEFAULT_MAX_RECIPIENTS)),
             'only_own' => (bool) Setting::get('wa_status_only_own', false),
             'mode' => in_array(Setting::get('wa_status_mode', 'image'), ['image', 'text'], true) ? Setting::get('wa_status_mode', 'image') : 'image',
         ];
@@ -91,7 +94,8 @@ class WhatsappStatusPoster
 
     public function post(Listing $listing, ?string $slot, bool $isTest): bool
     {
-        if (! $isTest && ! self::settings()['enabled']) {
+        $settings = self::settings();
+        if (! $isTest && ! $settings['enabled']) {
             return false;
         }
 
@@ -116,15 +120,32 @@ class WhatsappStatusPoster
         if (! $share instanceof WhatsappStatusShare) {
             return false;
         }
-        $caption = $this->caption($listing);
-        $mode = self::settings()['mode'];
+        try {
+            $recipients = $this->statusRecipients($settings['max_recipients']);
+        } catch (ConnectionException | \RuntimeException) {
+            $share->update(['status' => 'failed', 'error_code' => 'recipient_lookup_failed']);
+
+            return false;
+        } catch (\LogicException) {
+            $share->update(['status' => 'failed', 'error_code' => 'configuration']);
+
+            return false;
+        }
+
+        if ($recipients === []) {
+            $share->update(['status' => 'failed', 'error_code' => 'no_status_recipients']);
+
+            return false;
+        }
 
         try {
-            $payload = ['type' => 'text', 'content' => $caption, 'backgroundColor' => '#0f1f4d', 'font' => 1, 'allContacts' => true];
-            if ($mode === 'image') {
+            $caption = $this->caption($listing);
+            $payload = ['type' => 'text', 'content' => $caption, 'backgroundColor' => '#0f1f4d', 'font' => 1];
+            if ($settings['mode'] === 'image') {
                 $image = $this->preview->image($listing);
-                $payload = ['type' => 'image', 'content' => $image['url'], 'caption' => $caption, 'allContacts' => true];
+                $payload = ['type' => 'image', 'content' => $image['url'], 'caption' => $caption];
             }
+            $payload += ['allContacts' => false, 'statusJidList' => $recipients];
             $path = '/message/sendStatus/'.$this->client->instancePath();
             $response = $this->client->request('POST', $path, $payload, timeout: self::SEND_TIMEOUT_SECONDS);
             if ($response->status() === 400) {
@@ -152,6 +173,52 @@ class WhatsappStatusPoster
         }
 
         return false;
+    }
+
+    /** @return list<string> */
+    private function statusRecipients(int $limit): array
+    {
+        $instance = $this->client->instancePath();
+        $instances = $this->recipientRows('GET', '/instance/fetchInstances?instanceName='.$instance);
+        $account = collect($instances)->first(
+            fn (array $row) => (data_get($row, 'name') ?? data_get($row, 'instance.instanceName')) === rawurldecode($instance),
+        );
+        $owner = data_get($account, 'ownerJid') ?? data_get($account, 'instance.ownerJid') ?? data_get($account, 'instance.owner');
+        if (! is_string($owner) || ! preg_match('/^(\d+)(?::\d+)?@s\.whatsapp\.net$/D', $owner, $match)) {
+            throw new \RuntimeException('WhatsApp instance owner unavailable');
+        }
+        $ownerJid = $match[1].'@s.whatsapp.net';
+
+        $chats = collect($this->recipientRows('POST', '/chat/findChats/'.$instance))
+            ->sortByDesc(static function (array $chat): int {
+                $timestamp = data_get($chat, 'lastMessage.messageTimestamp') ?? ($chat['updatedAt'] ?? null);
+
+                return is_numeric($timestamp) ? (int) $timestamp : (is_string($timestamp) ? (strtotime($timestamp) ?: 0) : 0);
+            });
+
+        $personalJids = static fn (Collection $rows): Collection => $rows->pluck('remoteJid')
+            ->filter(static fn ($jid) => is_string($jid) && $jid !== $ownerJid && preg_match('/^\d+@s\.whatsapp\.net$/D', $jid))
+            ->uniqueStrict();
+
+        $recipients = $personalJids($chats);
+        if ($recipients->count() < $limit) {
+            $contacts = collect($this->recipientRows('POST', '/chat/findContacts/'.$instance))
+                ->reject(static fn (array $contact) => ($contact['isSaved'] ?? null) === false);
+            $recipients = $recipients->concat($personalJids($contacts))->uniqueStrict();
+        }
+
+        return $recipients->take($limit)->values()->all();
+    }
+
+    private function recipientRows(string $method, string $path): array
+    {
+        $response = $this->client->request($method, $path);
+        $rows = $response->json();
+        if (! $response->successful() || ! is_array($rows) || ! array_is_list($rows)) {
+            throw new \RuntimeException('Invalid Evolution recipient response');
+        }
+
+        return array_filter($rows, 'is_array');
     }
 
     public function caption(Listing $listing): string

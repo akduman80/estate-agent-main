@@ -31,7 +31,8 @@ class WhatsappStatusSharing extends Page
     {
         abort_unless(static::canAccess(), 403);
         $s = WhatsappStatusPoster::settings();
-        $this->form->fill(['enabled' => $s['enabled'], 'slots' => implode(',', $s['slots']), 'per_slot' => $s['per_slot'], 'only_own' => $s['only_own'], 'mode' => $s['mode']]);
+        $s['slots'] = implode(',', $s['slots']);
+        $this->form->fill($s);
     }
 
     public function form(Form $form): Form
@@ -41,6 +42,7 @@ class WhatsappStatusSharing extends Page
             Forms\Components\TextInput::make('slots')->label('Paylaşım saatleri')->helperText('Virgülle ayırın, Türkiye saati. Örnek: 09:00,19:00')
                 ->required()->regex('/^\d{2}:\d{2}(,\s*\d{2}:\d{2})*$/'),
             Forms\Components\TextInput::make('per_slot')->label('Her saatte paylaşılacak ilan sayısı')->numeric()->minValue(1)->maxValue(5)->required(),
+            Forms\Components\TextInput::make('max_recipients')->label('Durumu görecek en fazla kişi')->integer()->minValue(1)->required(),
             Forms\Components\Select::make('mode')->label('Paylaşım şekli')->options(['image' => 'İlan fotoğrafı + açıklama + bağlantı', 'text' => 'Sadece yazı + bağlantı'])->required(),
             Forms\Components\Toggle::make('only_own')->label('Sadece Ziyade Emlak (admin) ilanlarını paylaş'),
         ])->statePath('data');
@@ -53,6 +55,7 @@ class WhatsappStatusSharing extends Page
         WhatsappStatusPoster::saveSettings([
             'enabled' => (bool) $state['enabled'], 'slots' => preg_replace('/\s+/', '', (string) $state['slots']),
             'per_slot' => (int) $state['per_slot'], 'only_own' => (bool) $state['only_own'], 'mode' => $state['mode'],
+            'max_recipients' => (int) $state['max_recipients'],
         ]);
         Notification::make()->title('Durum paylaşım ayarları kaydedildi')->success()->send();
     }
