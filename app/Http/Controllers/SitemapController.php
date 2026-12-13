@@ -18,7 +18,7 @@ class SitemapController extends Controller
 {
     public function __invoke(): Response
     {
-        $xml = Cache::store('file')->remember('seo.sitemap.xml', now()->addMinutes(30), fn () => $this->build());
+        $xml = Cache::store('file')->remember('seo.sitemap.xml.v3', now()->addMinutes(30), fn () => $this->build());
 
         return response($xml, 200)
             ->header('Content-Type', 'application/xml; charset=UTF-8')
