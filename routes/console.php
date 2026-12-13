@@ -39,3 +39,12 @@ Schedule::call(function (): void {
         ->whereHas('eidsVerification', fn ($query) => $query->whereNotNull('expires_at')->where('expires_at', '<=', now()))
         ->eachById(fn (Listing $listing) => $listing->update(['is_active' => false, 'publication_status' => 'expired']));
 })->hourly()->name('expire-eids-listings')->withoutOverlapping();
+
+// Otomatik haber: Salı ve Cuma 10:00 (Türkiye saati). Kapatmak için Setting auto_news_enabled=false.
+Schedule::command('news:auto')
+    ->days([2, 5])
+    ->at('10:00')
+    ->timezone('Europe/Istanbul')
+    ->name('auto-news')
+    ->withoutOverlapping(30)
+    ->runInBackground();
