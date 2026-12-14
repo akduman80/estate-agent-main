@@ -62,3 +62,11 @@ Schedule::command('whatsapp-status:prepare')
     ->timezone(\App\Services\WhatsappStatusQueue::TIMEZONE)
     ->between('09:00', '23:59')
     ->withoutOverlapping(10);
+
+// Özel gün videoları: Cuma 11:00, bayram/Ramazan 08:00, kandil 17:00, resmî bayram 12:00 (Türkiye saati).
+// Ayarlar: Admin > Sistem > Özel Gün Videoları. Her gün bir kez paylaşılır.
+Schedule::command('greetings:run')
+    ->everyFiveMinutes()
+    ->name('special-day-videos')
+    ->withoutOverlapping(60)
+    ->runInBackground();

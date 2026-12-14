@@ -123,7 +123,7 @@ class WhatsappStatusPoster
             return false;
         }
         try {
-            $recipients = $this->statusRecipients($settings['max_recipients']);
+            $audience = $this->statusAudience();
         } catch (ConnectionException | LockTimeoutException | \RuntimeException) {
             $share->update(['status' => 'failed', 'error_code' => 'recipient_lookup_failed']);
 
@@ -134,7 +134,7 @@ class WhatsappStatusPoster
             return false;
         }
 
-        if ($recipients === []) {
+        if ($audience['statusJidList'] === []) {
             $share->update(['status' => 'failed', 'error_code' => 'no_status_recipients']);
 
             return false;
@@ -147,7 +147,7 @@ class WhatsappStatusPoster
                 $image = $this->preview->image($listing);
                 $payload = ['type' => 'image', 'content' => $image['url'], 'caption' => $caption];
             }
-            $payload += ['allContacts' => false, 'statusJidList' => $recipients];
+            $payload += ['allContacts' => false] + $audience;
             $path = '/message/sendStatus/'.$this->client->instancePath();
             $response = $this->client->request('POST', $path, $payload, timeout: self::SEND_TIMEOUT_SECONDS);
             if ($response->status() === 400) {
@@ -175,6 +175,12 @@ class WhatsappStatusPoster
         }
 
         return false;
+    }
+
+    /** @return array{statusJidList: list<string>} */
+    public function statusAudience(): array
+    {
+        return ['statusJidList' => $this->statusRecipients(self::settings()['max_recipients'])];
     }
 
     /** @return list<string> */
