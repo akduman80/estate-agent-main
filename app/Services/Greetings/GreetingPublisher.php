@@ -138,10 +138,13 @@ class GreetingPublisher
         try {
             $this->renderer->render($day, $tmp);
             $disk = Storage::disk(config('news_video.disk', 'public'));
-            $path = 'ozel-gunler/'.$prefix.'-'.$day['date'].'-'.Str::slug($day['type']).'-'.Str::lower(Str::random(6)).'.mp4';
+            $path = 'ozel-gun-'.$prefix.'-'.$day['date'].'-'.Str::slug($day['type']).'-'.Str::lower(Str::random(6)).'.mp4';
             $stream = fopen($tmp, 'rb');
             try {
-                if (! $disk->put($path, $stream, ['visibility' => 'public', 'ContentType' => 'video/mp4'])) {
+                if (! $disk->put($path, $stream, [
+                    'visibility' => 'public',
+                    'ContentType' => 'video/mp4',
+                ])) {
                     throw new RuntimeException('Video kaydedilemedi.');
                 }
             } finally {
@@ -150,7 +153,13 @@ class GreetingPublisher
                 }
             }
 
-            return $disk->url($path);
+            $url = $disk->url($path);
+            if (str_starts_with($url, '/')) {
+                $origin = config('app.url') ?: config('whatsapp.site_url');
+                $url = rtrim($origin, '/').$url;
+            }
+
+            return $url;
         } finally {
             @unlink($tmp);
         }
