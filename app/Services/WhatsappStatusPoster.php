@@ -19,7 +19,8 @@ use Illuminate\Support\Str;
  */
 class WhatsappStatusPoster
 {
-    private const SEND_TIMEOUT_SECONDS = 120;
+    // Evolution processes the full audience in batches before returning the status ID.
+    private const SEND_TIMEOUT_SECONDS = 300;
     private const NO_RETRY_STATUSES = ['sending', 'accepted', 'uncertain'];
     public const DEFAULT_MAX_RECIPIENTS = 300;
     private const RECIPIENT_OFFSET_KEY = 'wa_status_recipient_offset';
