@@ -25,6 +25,7 @@
     </x-filament::section>
 
     <x-filament::section heading="Son paylaşımlar">
+        <p class="mb-3 text-sm text-gray-500">Gönderim durumu Evolution API yanıtını gösterir. Görüntülenme sayısı WhatsApp'tan doğrulanır.</p>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead><tr class="text-gray-500"><th class="py-2 pr-4">Tarih</th><th class="py-2 pr-4">Saat dilimi</th><th class="py-2 pr-4">İlan</th><th class="py-2 pr-4">Durum</th></tr></thead>
@@ -34,7 +35,7 @@
                         <td class="py-2 pr-4">{{ ($share->created_at ?? $share->shared_at)?->timezone('Europe/Istanbul')->format('d.m.Y H:i') }}</td>
                         <td class="py-2 pr-4">{{ $share->is_test ? 'Deneme' : ($share->slot ?? '-') }}</td>
                         <td class="py-2 pr-4">{{ $share->listing?->title ?? 'Silinmiş ilan' }}</td>
-                        <td class="py-2 pr-4">{{ ['accepted' => 'Paylaşıldı', 'sending' => 'Gönderiliyor', 'uncertain' => 'Belirsiz', 'failed' => 'Başarısız'][$share->status] ?? ($share->shared_at ? 'Paylaşıldı' : $share->status) }}{{ $share->error_code ? ' ('.$share->error_code.')' : '' }}</td>
+                        <td class="py-2 pr-4">{{ ['accepted' => 'API kabul etti', 'sending' => 'Gönderiliyor', 'uncertain' => 'Belirsiz', 'failed' => 'Başarısız'][$share->status] ?? ($share->shared_at ? 'Paylaşıldı' : $share->status) }}{{ $share->error_code ? ' ('.$share->error_code.')' : '' }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="4" class="py-3 text-gray-500">Henüz paylaşım yok.</td></tr>

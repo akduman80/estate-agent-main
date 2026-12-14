@@ -53,7 +53,7 @@ class WhatsappStatus extends Command
                 return self::FAILURE;
             }
             $ok = $poster->post($listing, null, true);
-            $this->info(($ok ? 'Deneme paylaşımı gönderildi: ' : 'Deneme paylaşımı başarısız: ').$listing->title);
+            $this->info(($ok ? 'Evolution API deneme paylaşımını kabul etti. ' : 'Deneme paylaşımı doğrulanamadı. ').$listing->slug);
 
             return $ok ? self::SUCCESS : self::FAILURE;
         }

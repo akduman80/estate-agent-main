@@ -42,8 +42,6 @@ class WhatsappStatusSharing extends Page
             Forms\Components\TextInput::make('slots')->label('Paylaşım saatleri')->helperText('Virgülle ayırın, Türkiye saati. Örnek: 09:00,19:00')
                 ->required()->regex('/^\d{2}:\d{2}(,\s*\d{2}:\d{2})*$/'),
             Forms\Components\TextInput::make('per_slot')->label('Her saatte paylaşılacak ilan sayısı')->numeric()->minValue(1)->maxValue(5)->required(),
-            Forms\Components\TextInput::make('max_recipients')->label('Durumu görecek en fazla kişi')->integer()->minValue(1)->required(),
-            Forms\Components\Select::make('mode')->label('Paylaşım şekli')->options(['image' => 'İlan fotoğrafı + açıklama + bağlantı', 'text' => 'Sadece yazı + bağlantı'])->required(),
             Forms\Components\Toggle::make('only_own')->label('Sadece Ziyade Emlak (admin) ilanlarını paylaş'),
         ])->statePath('data');
     }
@@ -54,8 +52,7 @@ class WhatsappStatusSharing extends Page
         $state = $this->form->getState();
         WhatsappStatusPoster::saveSettings([
             'enabled' => (bool) $state['enabled'], 'slots' => preg_replace('/\s+/', '', (string) $state['slots']),
-            'per_slot' => (int) $state['per_slot'], 'only_own' => (bool) $state['only_own'], 'mode' => $state['mode'],
-            'max_recipients' => (int) $state['max_recipients'],
+            'per_slot' => (int) $state['per_slot'], 'only_own' => (bool) $state['only_own'],
         ]);
         Notification::make()->title('Durum paylaşım ayarları kaydedildi')->success()->send();
     }
@@ -76,7 +73,7 @@ class WhatsappStatusSharing extends Page
             return;
         }
         $ok = $poster->post($listing, null, true);
-        Notification::make()->title($ok ? 'Deneme paylaşımı gönderildi: '.$listing->title : 'Deneme paylaşımı gönderilemedi')->{$ok ? 'success' : 'danger'}()->send();
+        Notification::make()->title($ok ? 'Evolution API deneme paylaşımını kabul etti' : 'Deneme paylaşımı doğrulanamadı')->{$ok ? 'success' : 'danger'}()->send();
     }
 
     public function shares()

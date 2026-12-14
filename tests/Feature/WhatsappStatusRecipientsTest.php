@@ -8,10 +8,12 @@ use App\Models\Listing;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappStatusShare;
+use App\Services\ListingSocialPreview;
 use App\Services\WhatsappStatusPoster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -44,10 +46,8 @@ class WhatsappStatusRecipientsTest extends TestCase
             '*/message/sendStatus/test' => Http::response(['key' => ['remoteJid' => 'status@broadcast', 'id' => 'test-id']], 201),
         ]);
 
-        $this->assertTrue(app(WhatsappStatusPoster::class)->post($this->listing(), null, true));
-        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/message/sendStatus/test')
-            && $request['allContacts'] === false
-            && $request['statusJidList'] === ['103@s.whatsapp.net', '102@s.whatsapp.net', '105@s.whatsapp.net']);
+        $this->assertSame(['103@s.whatsapp.net', '102@s.whatsapp.net', '105@s.whatsapp.net'],
+            app(WhatsappStatusPoster::class)->statusAudience()['statusJidList']);
         $this->assertSame(2, Setting::get('wa_status_recipient_offset'));
     }
 
@@ -72,31 +72,29 @@ class WhatsappStatusRecipientsTest extends TestCase
             '*/message/sendStatus/test' => Http::response(['key' => ['remoteJid' => 'status@broadcast', 'id' => 'test-id']], 201),
         ]);
 
-        foreach ([2, 1, 0] as $index => $offset) {
-            $this->assertTrue(app(WhatsappStatusPoster::class)->post(
-                $this->listing('durum-rotasyon-'.$index),
-                '09:00',
-                false,
-            ));
+        $batches = [];
+        foreach ([2, 1, 0] as $offset) {
+            $batches[] = app(WhatsappStatusPoster::class)->statusAudience()['statusJidList'];
             $this->assertSame($offset, Setting::get('wa_status_recipient_offset'));
         }
 
-        $requests = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/message/sendStatus/test'));
         $this->assertSame([
             ['101@s.whatsapp.net', '103@s.whatsapp.net'],
             ['105@s.whatsapp.net', '101@s.whatsapp.net'],
             ['103@s.whatsapp.net', '105@s.whatsapp.net'],
-        ], $requests->map(fn (array $pair) => $pair[0]['statusJidList'])->values()->all());
+        ], $batches);
     }
 
     public function test_status_is_never_sent_without_eligible_recipients(): void
     {
         config(['whatsapp.url' => 'http://127.0.0.1', 'whatsapp.instance' => 'test', 'whatsapp.key' => 'fake']);
+        $this->mock(ListingSocialPreview::class)->shouldReceive('image')->once()->andReturn(['url' => 'https://zydemlak.com/share.jpg']);
         Http::preventStrayRequests();
         Http::fake([
+            'http://127.0.0.1/' => Http::response(['version' => '2.3.7']),
             '*/instance/fetchInstances*' => Http::response([['name' => 'test', 'ownerJid' => '100@s.whatsapp.net']]),
-            '*/chat/findChats/test' => Http::response([]),
-            '*/chat/findContacts/test' => Http::response([['remoteJid' => '100@s.whatsapp.net']]),
+            '*/chat/fetchPrivacySettings/test' => Http::response(['status' => 'all']),
+            '*/chat/findContacts/test' => Http::response([['remoteJid' => '100@s.whatsapp.net', 'isSaved' => true]]),
         ]);
 
         $this->assertFalse(app(WhatsappStatusPoster::class)->post($this->listing(), null, true));
@@ -104,7 +102,70 @@ class WhatsappStatusRecipientsTest extends TestCase
         $this->assertSame('no_status_recipients', WhatsappStatusShare::sole()->error_code);
     }
 
-    public function test_supervisor_can_save_the_recipient_limit_with_automation_disabled(): void
+    public function test_listing_status_targets_the_fresh_saved_contact_list_and_logs_acceptance_without_views(): void
+    {
+        config(['whatsapp.url' => 'http://127.0.0.1', 'whatsapp.instance' => 'test', 'whatsapp.key' => 'fake']);
+        WhatsappStatusPoster::saveSettings(['max_recipients' => 1, 'mode' => 'text']);
+        $this->mock(ListingSocialPreview::class)->shouldReceive('image')->twice()->andReturn(['url' => 'https://zydemlak.com/share.jpg']);
+        $contacts = [
+            ['remoteJid' => '100@s.whatsapp.net', 'isSaved' => true],
+            ['remoteJid' => '101@s.whatsapp.net', 'isSaved' => true, 'pushName' => null],
+            ['remoteJid' => '102@lid', 'isSaved' => true],
+            ['remoteJid' => '103@s.whatsapp.net', 'isSaved' => false],
+            ['remoteJid' => '104@g.us', 'isSaved' => true],
+            ['remoteJid' => '105@newsletter', 'isSaved' => true],
+        ];
+        Http::preventStrayRequests();
+        Http::fake([
+            'http://127.0.0.1/' => Http::response(['version' => '2.3.7']),
+            '*/instance/fetchInstances*' => Http::response([['name' => 'test', 'ownerJid' => '100:2@s.whatsapp.net']]),
+            '*/chat/fetchPrivacySettings/test' => Http::response(['status' => 'all']),
+            '*/chat/findContacts/test' => Http::sequence()->push($contacts)->push([
+                ...$contacts, ['remoteJid' => '106@s.whatsapp.net', 'isSaved' => true],
+            ]),
+            '*/message/sendStatus/test' => Http::response(['key' => ['remoteJid' => 'status@broadcast', 'id' => 'test-id']], 201),
+        ]);
+        Log::spy();
+        $poster = app(WhatsappStatusPoster::class);
+        $first = $this->listing();
+        $this->assertTrue($poster->post($first, null, true));
+        $this->travel(1)->days();
+        $this->assertFalse($poster->post($first, null, true));
+        $this->assertTrue($poster->post($this->listing('yeni-ilan'), null, true));
+
+        $requests = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/message/sendStatus/test'));
+        $this->assertSame([
+            ['101@s.whatsapp.net', '102@lid'],
+            ['101@s.whatsapp.net', '102@lid', '106@s.whatsapp.net'],
+        ], $requests->map(fn (array $pair) => $pair[0]['statusJidList'])->values()->all());
+        $firstRequest = $requests->first()[0];
+        $this->assertFalse($firstRequest['allContacts']);
+        $this->assertSame('image', $firstRequest['type']);
+        $this->assertSame('https://zydemlak.com/share.jpg', $firstRequest['content']);
+        $this->assertStringContainsString('https://www.zydemlak.com/ilan/durum-denemesi', $firstRequest['caption']);
+        Log::shouldHaveReceived('info')->with('WhatsApp listing status result', \Mockery::on(
+            fn (array $entry) => $entry['target_count'] === 3 && $entry['status'] === 'accepted' && $entry['view_count'] === null
+        ))->once();
+    }
+
+    public function test_restricted_status_privacy_prevents_listing_send(): void
+    {
+        config(['whatsapp.url' => 'http://127.0.0.1', 'whatsapp.instance' => 'test', 'whatsapp.key' => 'fake']);
+        $this->mock(ListingSocialPreview::class)->shouldReceive('image')->once()->andReturn(['url' => 'https://zydemlak.com/share.jpg']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'http://127.0.0.1/' => Http::response(['version' => '2.3.7']),
+            '*/instance/fetchInstances*' => Http::response([['name' => 'test', 'ownerJid' => '100@s.whatsapp.net']]),
+            '*/chat/findContacts/test' => Http::response([['remoteJid' => '101@s.whatsapp.net', 'isSaved' => true]]),
+            '*/chat/fetchPrivacySettings/test' => Http::response(['status' => 'contact_blacklist']),
+        ]);
+
+        $this->assertFalse(app(WhatsappStatusPoster::class)->post($this->listing(), null, true));
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/message/sendStatus/'));
+        $this->assertSame('status_privacy_not_verified', WhatsappStatusShare::sole()->error_code);
+    }
+
+    public function test_supervisor_can_save_listing_schedule(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
         WhatsappStatusShare::create([
@@ -115,15 +176,14 @@ class WhatsappStatusRecipientsTest extends TestCase
         ]);
 
         Livewire::test(WhatsappStatusSharing::class)
-            ->assertSee('Durumu görecek en fazla kişi')
+            ->assertDontSee('Durumu görecek en fazla kişi')
             ->assertSee('13.12.2026 21:15')
-            ->assertSet('data.max_recipients', 300)
-            ->set('data.max_recipients', 20)
+            ->set('data.slots', '10:00,20:00')
             ->call('save')
             ->assertHasNoErrors();
 
         $settings = WhatsappStatusPoster::settings();
-        $this->assertSame(20, $settings['max_recipients']);
+        $this->assertSame(['10:00', '20:00'], $settings['slots']);
         $this->assertFalse($settings['enabled']);
     }
 

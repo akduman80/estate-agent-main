@@ -6,22 +6,21 @@ use App\Models\Listing;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappStatusShare;
-use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
  * Yayındaki ilanları WhatsApp Durum'da (status) sırayla paylaşır.
  * - Sadece yayında + EİDS'i geçerli ilanlar (Listing::published) seçilir; satılan/pasif/süresi dolan ilan otomatik düşer.
- * - Hiç paylaşılmamış ilanlar önce (en yeni önce), sonra en uzun süredir paylaşılmayanlar.
- * - Aynı gün aynı ilan iki kez paylaşılmaz.
+ * En yeni, daha önce gönderilmemiş ilanlar önce seçilir.
  * EİDS, OTP ve ilan verisine yazmaz; yalnız whatsapp_status_shares tablosuna kayıt düşer.
  */
 class WhatsappStatusPoster
 {
     private const SEND_TIMEOUT_SECONDS = 120;
+    private const NO_RETRY_STATUSES = ['sending', 'accepted', 'uncertain'];
     public const DEFAULT_MAX_RECIPIENTS = 300;
     private const RECIPIENT_OFFSET_KEY = 'wa_status_recipient_offset';
 
@@ -35,7 +34,6 @@ class WhatsappStatusPoster
             'per_slot' => max(1, min(5, (int) Setting::get('wa_status_per_slot', 2))),
             'max_recipients' => max(1, (int) Setting::get('wa_status_max_recipients', self::DEFAULT_MAX_RECIPIENTS)),
             'only_own' => (bool) Setting::get('wa_status_only_own', false),
-            'mode' => in_array(Setting::get('wa_status_mode', 'image'), ['image', 'text'], true) ? Setting::get('wa_status_mode', 'image') : 'image',
         ];
     }
 
@@ -52,25 +50,21 @@ class WhatsappStatusPoster
     {
         $settings = self::settings();
         $today = now('Europe/Istanbul')->toDateString();
-        $startOfToday = now('Europe/Istanbul')->startOfDay()->utc();
         $unavailable = WhatsappStatusShare::query()
-            ->where(fn ($query) => $query->whereNotNull('scheduled_at')->whereNull('shared_at'))
-            ->orWhere('shared_at', '>=', $startOfToday)
-            ->orWhere(fn ($query) => $query->where('shared_on', $today)->whereNotNull('status'));
-        $lastShared = WhatsappStatusShare::query()
-            ->whereNotNull('shared_at')->orWhereIn('status', ['accepted', 'uncertain'])
-            ->selectRaw('listing_id, COALESCE(shared_at, updated_at) as last_at')->pluck('last_at', 'listing_id');
+            ->whereNotNull('listing_id')
+            ->where(fn ($query) => $query->whereNotNull('scheduled_at')
+                ->orWhereNotNull('shared_at')
+                ->orWhereIn('status', self::NO_RETRY_STATUSES)
+                ->orWhere(fn ($query) => $query->where('shared_on', $today)->whereNotNull('status')));
 
         return Listing::query()->published()
             ->with('images')
             ->when($settings['only_own'], fn ($q) => $q->whereIn('user_id', $this->ownUserIds()))
-            ->whereNotIn('id', $unavailable->select('listing_id'))
-            ->get()
-            ->sortBy(fn (Listing $l) => isset($lastShared[$l->id])
-                ? '1-'.$lastShared[$l->id]
-                : '0-'.str_pad((string) (PHP_INT_MAX - ($l->created_at?->timestamp ?? 0)), 20, '0', STR_PAD_LEFT))
-            ->take($limit)
-            ->values();
+            ->whereNotIn('listings.id', $unavailable->select('listing_id'))
+            ->latest('listings.created_at')
+            ->orderByDesc('listings.id')
+            ->limit($limit)
+            ->get();
     }
 
     /** Bir saat dilimi için paylaşım yapar. Aynı dilim aynı gün iki kez çalışmaz. */
@@ -105,8 +99,8 @@ class WhatsappStatusPoster
         $today = $now->toDateString();
         $share = Cache::lock('whatsapp-status:prepare', 60)->get(function () use ($listing, $slot, $isTest, $now, $today) {
             $share = WhatsappStatusShare::firstOrNew(['listing_id' => $listing->id]);
-            if (($share->scheduled_at && ! $share->shared_at)
-                || $share->shared_at?->gte($now->copy()->startOfDay()->utc())
+            if ($share->scheduled_at || $share->shared_at
+                || in_array($share->status, self::NO_RETRY_STATUSES, true)
                 || ($share->status !== null && $share->shared_on?->toDateString() === $today)) {
                 return null;
             }
@@ -122,38 +116,28 @@ class WhatsappStatusPoster
         if (! $share instanceof WhatsappStatusShare) {
             return false;
         }
+        $targetCount = null;
+        $requestStarted = false;
         try {
-            $audience = $this->statusAudience();
-        } catch (ConnectionException | LockTimeoutException | \RuntimeException) {
-            $share->update(['status' => 'failed', 'error_code' => 'recipient_lookup_failed']);
+            $image = $this->preview->image($listing);
+            $recipients = $this->listingStatusRecipients();
+            $targetCount = count($recipients);
+            if ($targetCount === 0) {
+                $share->update(['status' => 'failed', 'error_code' => 'no_status_recipients']);
 
-            return false;
-        } catch (\LogicException) {
-            $share->update(['status' => 'failed', 'error_code' => 'configuration']);
-
-            return false;
-        }
-
-        if ($audience['statusJidList'] === []) {
-            $share->update(['status' => 'failed', 'error_code' => 'no_status_recipients']);
-
-            return false;
-        }
-
-        try {
-            $caption = $this->caption($listing);
-            $payload = ['type' => 'text', 'content' => $caption, 'backgroundColor' => '#0f1f4d', 'font' => 1];
-            if ($settings['mode'] === 'image') {
-                $image = $this->preview->image($listing);
-                $payload = ['type' => 'image', 'content' => $image['url'], 'caption' => $caption];
+                return false;
             }
-            $payload += ['allContacts' => false] + $audience;
+
+            $payload = [
+                'type' => 'image',
+                'content' => $image['url'],
+                'caption' => $this->caption($listing),
+                'allContacts' => false,
+                'statusJidList' => $recipients,
+            ];
             $path = '/message/sendStatus/'.$this->client->instancePath();
+            $requestStarted = true;
             $response = $this->client->request('POST', $path, $payload, timeout: self::SEND_TIMEOUT_SECONDS);
-            if ($response->status() === 400) {
-                // Evolution v1 gövdeyi statusMessage içinde bekler.
-                $response = $this->client->request('POST', $path, ['statusMessage' => $payload], timeout: self::SEND_TIMEOUT_SECONDS);
-            }
             if ($response->successful()) {
                 $id = $response->json('key.id');
                 $accepted = is_string($id) && $id !== '' && $response->json('key.remoteJid') === 'status@broadcast';
@@ -166,15 +150,59 @@ class WhatsappStatusPoster
 
                 return $accepted;
             }
-            $share->update(['status' => 'failed', 'error_code' => 'http_'.$response->status()]);
-        } catch (\LogicException) {
-            $share->update(['status' => 'failed', 'error_code' => 'configuration']);
+            $share->update([
+                'status' => $response->serverError() || $response->status() === 408 ? 'uncertain' : 'failed',
+                'error_code' => 'http_'.$response->status(),
+            ]);
+        } catch (\UnexpectedValueException $exception) {
+            $share->update(['status' => 'failed', 'error_code' => $exception->getMessage()]);
         } catch (\Throwable $exception) {
-            report($exception);
-            $share->update(['status' => 'uncertain', 'error_code' => Str::limit(class_basename($exception), 60, '')]);
+            $share->update([
+                'status' => $requestStarted ? 'uncertain' : 'failed',
+                'error_code' => Str::limit(class_basename($exception), 60, ''),
+            ]);
+        } finally {
+            Log::info('WhatsApp listing status result', [
+                'listing_id' => $listing->id,
+                'share_id' => $share->id,
+                'is_test' => $isTest,
+                'status' => $share->status,
+                'target_count' => $targetCount,
+                'view_count' => null,
+                'provider_id' => $share->provider_id,
+                'error_code' => $share->error_code,
+            ]);
         }
 
         return false;
+    }
+
+    /** @return list<string> */
+    private function listingStatusRecipients(): array
+    {
+        $instance = $this->client->instancePath();
+        $version = $this->client->request('GET', '/');
+        if (! $version->successful() || $version->json('version') !== '2.3.7') {
+            throw new \UnexpectedValueException('unverified_evolution_version');
+        }
+
+        // Evolution 2.3.7 allContacts includes group/channel records and skips contacts without a push name.
+        $owner = $this->ownerJid($instance);
+        $recipients = collect($this->recipientRows('POST', '/chat/findContacts/'.$instance))
+            ->filter(static fn (array $contact) => ($contact['isSaved'] ?? null) === true)
+            ->pluck('remoteJid')
+            ->filter(static fn ($jid) => is_string($jid) && $jid !== $owner && preg_match('/^\d+@(?:s\.whatsapp\.net|lid)$/D', $jid))
+            ->uniqueStrict()
+            ->values()
+            ->all();
+
+        // This API does not expose the allow/deny lists for restricted status privacy modes.
+        $privacy = $this->client->request('GET', '/chat/fetchPrivacySettings/'.$instance);
+        if (! $privacy->successful() || $privacy->json('status') !== 'all') {
+            throw new \UnexpectedValueException('status_privacy_not_verified');
+        }
+
+        return $recipients;
     }
 
     /** @return array{statusJidList: list<string>} */
@@ -187,15 +215,7 @@ class WhatsappStatusPoster
     private function statusRecipients(int $limit): array
     {
         $instance = $this->client->instancePath();
-        $instances = $this->recipientRows('GET', '/instance/fetchInstances?instanceName='.$instance);
-        $account = collect($instances)->first(
-            fn (array $row) => (data_get($row, 'name') ?? data_get($row, 'instance.instanceName')) === rawurldecode($instance),
-        );
-        $owner = data_get($account, 'ownerJid') ?? data_get($account, 'instance.ownerJid') ?? data_get($account, 'instance.owner');
-        if (! is_string($owner) || ! preg_match('/^(\d+)(?::\d+)?@s\.whatsapp\.net$/D', $owner, $match)) {
-            throw new \RuntimeException('WhatsApp instance owner unavailable');
-        }
-        $ownerJid = $match[1].'@s.whatsapp.net';
+        $ownerJid = $this->ownerJid($instance);
 
         $chats = collect($this->recipientRows('POST', '/chat/findChats/'.$instance))
             ->sortByDesc(static function (array $chat): int {
@@ -221,6 +241,19 @@ class WhatsappStatusPoster
         }
 
         return $recipients->take($limit)->values()->all();
+    }
+
+    private function ownerJid(string $instance): string
+    {
+        $instances = $this->recipientRows('GET', '/instance/fetchInstances?instanceName='.$instance);
+        $account = collect($instances)->first(
+            fn (array $row) => (data_get($row, 'name') ?? data_get($row, 'instance.instanceName')) === rawurldecode($instance),
+        );
+        $owner = data_get($account, 'ownerJid') ?? data_get($account, 'instance.ownerJid') ?? data_get($account, 'instance.owner');
+        if (! is_string($owner) || ! preg_match('/^(\d+)(?::\d+)?@s\.whatsapp\.net$/D', $owner, $match)) {
+            throw new \RuntimeException('WhatsApp instance owner unavailable');
+        }
+        return $match[1].'@s.whatsapp.net';
     }
 
     /** @return list<string> */
@@ -270,7 +303,7 @@ class WhatsappStatusPoster
             $type !== '' ? '🏷️ '.$type : null,
             $place !== '' ? '📍 '.$place : null,
             $price ? '💰 '.$price : null,
-            '👉 '.$this->preview->url('listings.show', ['listing' => $listing->slug]),
+            '👉 https://www.zydemlak.com'.route('listings.show', ['listing' => $listing->slug], false),
             '☎️ 0530 360 77 69 · ZYDEMLAK',
         ]));
     }
