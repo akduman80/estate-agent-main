@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class WhatsappStatusShare extends Model
 {
@@ -23,6 +26,30 @@ class WhatsappStatusShare extends Model
             'created_at' => 'datetime',
             'is_test' => 'boolean',
         ];
+    }
+
+    public function recordMetrics(array $metrics): void
+    {
+        try {
+            $path = Storage::disk('local')->path($this->metricsPath());
+            File::ensureDirectoryExists(dirname($path));
+            File::replace($path, json_encode($metrics, JSON_THROW_ON_ERROR), 0644);
+        } catch (\Throwable $exception) {
+            Log::warning('WhatsApp listing status metrics could not be saved', [
+                'share_id' => $this->id,
+                'error_type' => class_basename($exception),
+            ]);
+        }
+    }
+
+    public function metrics(): array
+    {
+        return Storage::disk('local')->json($this->metricsPath()) ?? [];
+    }
+
+    private function metricsPath(): string
+    {
+        return 'whatsapp-listing-status-metrics/'.$this->id.'.json';
     }
 
     public function listing(): BelongsTo

@@ -73,7 +73,7 @@ class WhatsappStatusSharing extends Page
             return;
         }
         $ok = $poster->post($listing, null, true);
-        Notification::make()->title($ok ? 'Evolution API deneme paylaşımını kabul etti' : 'Deneme paylaşımı doğrulanamadı')->{$ok ? 'success' : 'danger'}()->send();
+        Notification::make()->title($ok ? 'Evolution API yanıtı alındı. Teslimat doğrulanamadı.' : 'Deneme paylaşımı doğrulanamadı')->{$ok ? 'info' : 'warning'}()->send();
     }
 
     public function shares()

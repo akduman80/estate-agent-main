@@ -6,6 +6,7 @@ use App\Models\Listing;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappStatusShare;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -33,7 +34,6 @@ class WhatsappStatusPoster
             'enabled' => (bool) Setting::get('wa_status_enabled', false),
             'slots' => array_values(array_filter(array_map('trim', explode(',', (string) Setting::get('wa_status_slots', '09:00,19:00'))), fn ($s) => preg_match('/^\d{2}:\d{2}$/', $s))),
             'per_slot' => max(1, min(5, (int) Setting::get('wa_status_per_slot', 2))),
-            'max_recipients' => max(1, (int) Setting::get('wa_status_max_recipients', self::DEFAULT_MAX_RECIPIENTS)),
             'only_own' => (bool) Setting::get('wa_status_only_own', false),
         ];
     }
@@ -117,14 +117,25 @@ class WhatsappStatusPoster
         if (! $share instanceof WhatsappStatusShare) {
             return false;
         }
-        $targetCount = null;
-        $requestStarted = false;
+        $metrics = [
+            'contact_count' => null, 'valid_count' => null, 'unconfirmed_contact_count' => null,
+            'target_count' => 0, 'delivery_count' => null, 'view_count' => null,
+            'audience_fingerprint' => null, 'api_elapsed_ms' => null,
+        ];
+        $requestStarted = null;
         try {
             $image = $this->preview->image($listing);
-            $recipients = $this->listingStatusRecipients();
-            $targetCount = count($recipients);
-            if ($targetCount === 0) {
+            $audience = $this->listingStatusAudience();
+            $recipients = $audience['statusJidList'];
+            unset($audience['statusJidList']);
+            $metrics = array_replace($metrics, $audience);
+            if ($recipients === []) {
                 $share->update(['status' => 'failed', 'error_code' => 'no_status_recipients']);
+
+                return false;
+            }
+            if (! $metrics['privacy_verified']) {
+                $share->update(['status' => 'failed', 'error_code' => 'status_privacy_not_verified']);
 
                 return false;
             }
@@ -132,12 +143,14 @@ class WhatsappStatusPoster
             $payload = [
                 'type' => 'image',
                 'content' => $image['url'],
-                'caption' => $this->caption($listing),
+                'caption' => ($isTest ? "Deneme paylaşımı\n" : '').$this->caption($listing),
                 'allContacts' => false,
                 'statusJidList' => $recipients,
             ];
             $path = '/message/sendStatus/'.$this->client->instancePath();
-            $requestStarted = true;
+            $metrics['target_count'] = count($recipients);
+            $metrics['audience_fingerprint'] = hash_hmac('sha256', implode("\n", $recipients), (string) config('app.key'));
+            $requestStarted = hrtime(true);
             $response = $this->client->request('POST', $path, $payload, timeout: self::SEND_TIMEOUT_SECONDS);
             if ($response->successful()) {
                 $id = $response->json('key.id');
@@ -152,34 +165,44 @@ class WhatsappStatusPoster
                 return $accepted;
             }
             $share->update([
-                'status' => $response->serverError() || $response->status() === 408 ? 'uncertain' : 'failed',
+                'status' => in_array($response->status(), [401, 403, 404, 413, 422, 429], true) ? 'failed' : 'uncertain',
                 'error_code' => 'http_'.$response->status(),
             ]);
+        } catch (ConnectionException) {
+            $share->update([
+                'status' => $requestStarted === null ? 'failed' : 'uncertain',
+                'error_code' => $requestStarted === null ? 'audience_connection_error' : 'send_connection_error',
+            ]);
         } catch (\UnexpectedValueException $exception) {
-            $share->update(['status' => 'failed', 'error_code' => $exception->getMessage()]);
+            $share->update([
+                'status' => $requestStarted === null ? 'failed' : 'uncertain',
+                'error_code' => $exception->getMessage(),
+            ]);
         } catch (\Throwable $exception) {
             $share->update([
-                'status' => $requestStarted ? 'uncertain' : 'failed',
+                'status' => $requestStarted === null ? 'failed' : 'uncertain',
                 'error_code' => Str::limit(class_basename($exception), 60, ''),
             ]);
         } finally {
+            if ($requestStarted !== null) {
+                $metrics['api_elapsed_ms'] = (int) round((hrtime(true) - $requestStarted) / 1_000_000);
+            }
+            $share->recordMetrics($metrics);
+
             Log::info('WhatsApp listing status result', [
                 'listing_id' => $listing->id,
                 'share_id' => $share->id,
                 'is_test' => $isTest,
                 'status' => $share->status,
-                'target_count' => $targetCount,
-                'view_count' => null,
                 'provider_id' => $share->provider_id,
                 'error_code' => $share->error_code,
-            ]);
+            ] + $metrics);
         }
 
         return false;
     }
 
-    /** @return list<string> */
-    private function listingStatusRecipients(): array
+    public function listingStatusAudience(): array
     {
         $instance = $this->client->instancePath();
         $version = $this->client->request('GET', '/');
@@ -187,29 +210,47 @@ class WhatsappStatusPoster
             throw new \UnexpectedValueException('unverified_evolution_version');
         }
 
-        // Evolution 2.3.7 allContacts includes group/channel records and skips contacts without a push name.
         $owner = $this->ownerJid($instance);
-        $recipients = collect($this->recipientRows('POST', '/chat/findContacts/'.$instance))
-            ->filter(static fn (array $contact) => ($contact['isSaved'] ?? null) === true)
-            ->pluck('remoteJid')
-            ->filter(static fn ($jid) => is_string($jid) && $jid !== $owner && preg_match('/^\d+@(?:s\.whatsapp\.net|lid)$/D', $jid))
-            ->uniqueStrict()
-            ->values()
-            ->all();
+        $contacts = $this->recipientRows('POST', '/chat/findContacts/'.$instance);
+        $valid = [];
+        $eligible = [];
+        foreach ($contacts as $contact) {
+            $jid = $contact['remoteJid'] ?? null;
+            if (! is_string($jid) || ! preg_match('/^([1-9][0-9]*)(?::[0-9]+)?@(s\.whatsapp\.net|lid)$/D', $jid, $parts)) {
+                continue;
+            }
 
-        // This API does not expose the allow/deny lists for restricted status privacy modes.
-        $privacy = $this->client->request('GET', '/chat/fetchPrivacySettings/'.$instance);
-        if (! $privacy->successful() || $privacy->json('status') !== 'all') {
-            throw new \UnexpectedValueException('status_privacy_not_verified');
+            $jid = $parts[1].'@'.$parts[2];
+            if ($jid === $owner) {
+                continue;
+            }
+
+            $valid[$jid] = true;
+            // Evolution 2.3.7 derives isSaved from the stored name or photo.
+            if (($contact['isSaved'] ?? null) === true) {
+                $eligible[$jid] = true;
+            }
         }
 
-        return $recipients;
+        $recipients = array_keys($eligible);
+        sort($recipients, SORT_STRING);
+        $privacy = $this->client->request('GET', '/chat/fetchPrivacySettings/'.$instance);
+
+        return [
+            'statusJidList' => $recipients,
+            'contact_count' => count($contacts),
+            'valid_count' => count($valid),
+            'unconfirmed_contact_count' => count($valid) - count($eligible),
+            'privacy_verified' => $privacy->successful() && $privacy->json('status') === 'all',
+        ];
     }
 
     /** @return array{statusJidList: list<string>} */
     public function statusAudience(): array
     {
-        return ['statusJidList' => $this->statusRecipients(self::settings()['max_recipients'])];
+        $limit = max(1, (int) Setting::get('wa_status_max_recipients', self::DEFAULT_MAX_RECIPIENTS));
+
+        return ['statusJidList' => $this->statusRecipients($limit)];
     }
 
     /** @return list<string> */

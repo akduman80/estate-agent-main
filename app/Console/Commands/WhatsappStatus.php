@@ -8,12 +8,27 @@ use Illuminate\Console\Command;
 
 class WhatsappStatus extends Command
 {
-    protected $signature = 'whatsapp:status {--test : Şimdi 1 ilanı deneme olarak paylaş} {--slot= : Belirli bir saati zorla çalıştır (ör. 09:00)}';
+    protected $signature = 'whatsapp:status {--audit : Rehber ve gizlilik denetimi yap, gönderim yapma} {--test : Şimdi 1 ilanı deneme olarak paylaş} {--slot= : Belirli bir saati zorla çalıştır (ör. 09:00)}';
 
     protected $description = 'Yayındaki ilanları WhatsApp Durum\'da zamanlanmış saatlerde paylaşır.';
 
     public function handle(WhatsappStatusPoster $poster, EvolutionClient $client): int
     {
+        if ($this->option('audit')) {
+            try {
+                $audience = $poster->listingStatusAudience();
+                $audience['candidate_count'] = count($audience['statusJidList']);
+                unset($audience['statusJidList']);
+                $this->line(json_encode($audience, JSON_THROW_ON_ERROR));
+
+                return $audience['privacy_verified'] && $audience['candidate_count'] > 0 ? self::SUCCESS : self::FAILURE;
+            } catch (\Throwable $exception) {
+                $this->error('Denetim tamamlanamadı ('.class_basename($exception).').');
+
+                return self::FAILURE;
+            }
+        }
+
         $settings = WhatsappStatusPoster::settings();
         $now = now('Europe/Istanbul');
         $due = [];
@@ -61,7 +76,7 @@ class WhatsappStatus extends Command
         foreach ($due as $slot) {
             $sent = $poster->runSlot($slot);
             if ($sent > 0) {
-                $this->info("{$slot}: {$sent} ilan paylaşıldı.");
+                $this->info("{$slot}: {$sent} ilan için Evolution API yanıtı alındı.");
             }
         }
 
