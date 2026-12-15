@@ -94,12 +94,13 @@ class WhatsappStatusSharing extends Page
 
     public function stats(): array
     {
-        $since = now('Europe/Istanbul')->subDays(30)->toDateString();
+        $today = now('Europe/Istanbul')->startOfDay();
+        $attempts = WhatsappStatusShare::where('is_test', false)->whereNotNull('status');
 
         return [
-            'today' => WhatsappStatusShare::where('shared_on', now('Europe/Istanbul')->toDateString())->where('is_test', false)->where('status', 'accepted')->count(),
-            'week' => WhatsappStatusShare::where('shared_on', '>=', now('Europe/Istanbul')->subDays(7)->toDateString())->where('is_test', false)->where('status', 'accepted')->count(),
-            'month' => WhatsappStatusShare::where('shared_on', '>=', $since)->where('is_test', false)->where('status', 'accepted')->count(),
+            'today' => (clone $attempts)->where('shared_on', $today->toDateString())->count(),
+            'week' => (clone $attempts)->where('shared_on', '>=', $today->copy()->subDays(6)->toDateString())->count(),
+            'month' => (clone $attempts)->where('shared_on', '>=', $today->copy()->subDays(29)->toDateString())->count(),
         ];
     }
 

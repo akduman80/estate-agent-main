@@ -22,6 +22,7 @@ class WhatsappStatusPoster
 {
     // Evolution processes the full audience in batches before returning the status ID.
     private const SEND_TIMEOUT_SECONDS = 300;
+    private const EVOLUTION_STATUS_BATCH_SIZE = 10;
     private const NO_RETRY_STATUSES = ['sending', 'accepted', 'uncertain'];
     public const DEFAULT_MAX_RECIPIENTS = 300;
     private const RECIPIENT_OFFSET_KEY = 'wa_status_recipient_offset';
@@ -79,10 +80,12 @@ class WhatsappStatusPoster
         $today = now('Europe/Istanbul')->toDateString();
         $done = WhatsappStatusShare::where('shared_on', $today)->where('slot', $slot)->where('is_test', false)->count();
         $count = 0;
-        foreach ($this->queue(max(0, $settings['per_slot'] - $done)) as $listing) {
+        foreach ($this->queue(max(0, $settings['per_slot'] - $done)) as $index => $listing) {
+            if ($index > 0) {
+                sleep(20);
+            }
             if ($this->post($listing, $slot, false)) {
                 $count++;
-                sleep(20); // art arda gönderimi yumuşat
             }
         }
 
@@ -90,6 +93,12 @@ class WhatsappStatusPoster
     }
 
     public function post(Listing $listing, ?string $slot, bool $isTest): bool
+    {
+        return Cache::lock('whatsapp-status:send', self::SEND_TIMEOUT_SECONDS + 120)
+            ->get(fn () => $this->sendListing($listing, $slot, $isTest));
+    }
+
+    private function sendListing(Listing $listing, ?string $slot, bool $isTest): bool
     {
         $settings = self::settings();
         if (! $isTest && ! $settings['enabled']) {
@@ -122,6 +131,7 @@ class WhatsappStatusPoster
             'target_count' => 0, 'delivery_count' => null, 'view_count' => null,
             'audience_fingerprint' => null, 'api_elapsed_ms' => null,
         ];
+        $targetGroups = [];
         $requestStarted = null;
         try {
             $image = $this->preview->image($listing);
@@ -150,16 +160,27 @@ class WhatsappStatusPoster
             $path = '/message/sendStatus/'.$this->client->instancePath();
             $metrics['target_count'] = count($recipients);
             $metrics['audience_fingerprint'] = hash_hmac('sha256', implode("\n", $recipients), (string) config('app.key'));
+            $metrics['target_group_count'] = (int) ceil(count($recipients) / self::EVOLUTION_STATUS_BATCH_SIZE);
+            foreach ($recipients as $index => $jid) {
+                $targetGroups[$share->targetDigest($jid)] = intdiv($index, self::EVOLUTION_STATUS_BATCH_SIZE) + 1;
+            }
             $requestStarted = hrtime(true);
             $response = $this->client->request('POST', $path, $payload, timeout: self::SEND_TIMEOUT_SECONDS);
             if ($response->successful()) {
                 $id = $response->json('key.id');
-                $accepted = is_string($id) && $id !== '' && $response->json('key.remoteJid') === 'status@broadcast';
+                $hasMessageId = is_string($id) && $id !== '' && $response->json('key.remoteJid') === 'status@broadcast';
+                $providerError = in_array($response->json('status'), ['ERROR', 0, '0'], true);
+                $accepted = $hasMessageId && ! $providerError && $metrics['target_group_count'] === 1;
+                $error = match (true) {
+                    $providerError => 'provider_message_error',
+                    ! $hasMessageId => 'unconfirmed_status_response',
+                    ! $accepted => 'unreported_status_groups',
+                    default => null,
+                };
                 $share->update([
                     'status' => $accepted ? 'accepted' : 'uncertain',
-                    'shared_at' => $accepted ? now()->utc() : $share->shared_at,
                     'provider_id' => is_string($id) ? substr($id, 0, 200) : null,
-                    'error_code' => $accepted ? null : 'unconfirmed_status_response',
+                    'error_code' => $error,
                 ]);
 
                 return $accepted;
@@ -187,7 +208,7 @@ class WhatsappStatusPoster
             if ($requestStarted !== null) {
                 $metrics['api_elapsed_ms'] = (int) round((hrtime(true) - $requestStarted) / 1_000_000);
             }
-            $share->recordMetrics($metrics);
+            $share->recordMetrics($metrics + ['target_groups' => $targetGroups]);
 
             Log::info('WhatsApp listing status result', [
                 'listing_id' => $listing->id,

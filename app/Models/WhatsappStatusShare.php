@@ -33,7 +33,7 @@ class WhatsappStatusShare extends Model
         try {
             $path = Storage::disk('local')->path($this->metricsPath());
             File::ensureDirectoryExists(dirname($path));
-            File::replace($path, json_encode($metrics, JSON_THROW_ON_ERROR), 0644);
+            File::replace($path, json_encode($metrics, JSON_THROW_ON_ERROR), 0640);
         } catch (\Throwable $exception) {
             Log::warning('WhatsApp listing status metrics could not be saved', [
                 'share_id' => $this->id,
@@ -44,12 +44,21 @@ class WhatsappStatusShare extends Model
 
     public function metrics(): array
     {
-        return Storage::disk('local')->json($this->metricsPath()) ?? [];
+        $storage = Storage::disk('local');
+
+        return $storage->json($this->metricsPath())
+            ?? $storage->json('whatsapp-listing-status-metrics/'.$this->id.'.json')
+            ?? [];
+    }
+
+    public function targetDigest(string $jid): string
+    {
+        return hash_hmac('sha256', 'whatsapp-status-target:'.$this->id.':'.$jid, (string) config('app.key'));
     }
 
     private function metricsPath(): string
     {
-        return 'whatsapp-listing-status-metrics/'.$this->id.'.json';
+        return 'whatsapp-status-audits/'.$this->id.'.json';
     }
 
     public function listing(): BelongsTo

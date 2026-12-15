@@ -1,9 +1,9 @@
 <x-filament-panels::page>
     @php($stats = $this->stats())
     <div class="grid gap-4 sm:grid-cols-3">
-        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"><div class="text-sm text-gray-500">Bugün API yanıtı alınan</div><div class="text-2xl font-bold">{{ $stats['today'] }} / 4</div></div>
-        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"><div class="text-sm text-gray-500">Son 7 gün · API yanıtı</div><div class="text-2xl font-bold">{{ $stats['week'] }} / 28</div></div>
-        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"><div class="text-sm text-gray-500">Son 30 gün · API yanıtı</div><div class="text-2xl font-bold">{{ $stats['month'] }} / 120</div></div>
+        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"><div class="text-sm text-gray-500">Bugünkü otomatik gönderim denemeleri</div><div class="text-2xl font-bold">{{ $stats['today'] }} / 4</div></div>
+        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"><div class="text-sm text-gray-500">Son 7 gün · Otomatik denemeler</div><div class="text-2xl font-bold">{{ $stats['week'] }} / 28</div></div>
+        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"><div class="text-sm text-gray-500">Son 30 gün · Otomatik denemeler</div><div class="text-2xl font-bold">{{ $stats['month'] }} / 120</div></div>
     </div>
 
     <form wire:submit="save" class="space-y-4">
@@ -55,7 +55,11 @@
                         <td class="py-2 pr-4">{{ $metrics['target_count'] ?? 'Ölçülmedi' }}</td>
                         <td class="py-2 pr-4">{{ $metrics['delivery_count'] ?? 'Doğrulanamadı' }}</td>
                         <td class="py-2 pr-4">{{ $metrics['view_count'] ?? 'Doğrulanamadı' }}</td>
-                        <td class="py-2 pr-4">{{ $share->error_code ?? '—' }}</td>
+                        <td class="py-2 pr-4">{{ match ($share->error_code) {
+                            'unreported_status_groups' => 'API ilk grubun kimliğini döndürdü. Diğer grupların sonucu belirsiz.',
+                            'provider_message_error' => 'Evolution mesaj hatası bildirdi.',
+                            default => $share->error_code ?? '—',
+                        } }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="10" class="py-3 text-gray-500">Henüz paylaşım yok.</td></tr>

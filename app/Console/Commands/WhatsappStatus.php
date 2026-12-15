@@ -2,18 +2,41 @@
 
 namespace App\Console\Commands;
 
+use App\Models\WhatsappStatusShare;
 use App\Services\EvolutionClient;
 use App\Services\WhatsappStatusPoster;
 use Illuminate\Console\Command;
 
 class WhatsappStatus extends Command
 {
-    protected $signature = 'whatsapp:status {--audit : Rehber ve gizlilik denetimi yap, gönderim yapma} {--test : Şimdi 1 ilanı deneme olarak paylaş} {--slot= : Belirli bir saati zorla çalıştır (ör. 09:00)}';
+    protected $signature = 'whatsapp:status {--audit : Rehber ve gizlilik denetimi yap, gönderim yapma} {--audit-share= : Kayıtlı paylaşımda bir WhatsApp adresini denetle} {--test : Şimdi 1 ilanı deneme olarak paylaş} {--slot= : Belirli bir saati zorla çalıştır (ör. 09:00)}';
 
     protected $description = 'Yayındaki ilanları WhatsApp Durum\'da zamanlanmış saatlerde paylaşır.';
 
     public function handle(WhatsappStatusPoster $poster, EvolutionClient $client): int
     {
+        if ($id = $this->option('audit-share')) {
+            $share = WhatsappStatusShare::find($id);
+            $groups = $share?->metrics()['target_groups'] ?? [];
+            if ($groups === []) {
+                $this->warn('Bu paylaşım için adres düzeyinde hedef kaydı yok.');
+
+                return self::FAILURE;
+            }
+
+            $jid = trim((string) $this->secret('WhatsApp adresini girin (ülke kodlu numara, telefon JID veya LID)'));
+            if (! preg_match('/^\+?([1-9][0-9]*)(?::[0-9]+)?(?:@(s\.whatsapp\.net|lid))?$/D', $jid, $parts)) {
+                $this->error('WhatsApp adresi geçersiz.');
+
+                return self::FAILURE;
+            }
+
+            $group = $groups[$share->targetDigest($parts[1].'@'.($parts[2] ?? 's.whatsapp.net'))] ?? null;
+            $this->line(json_encode(['share_id' => $share->id, 'targeted' => $group !== null, 'group' => $group], JSON_THROW_ON_ERROR));
+
+            return self::SUCCESS;
+        }
+
         if ($this->option('audit')) {
             try {
                 $audience = $poster->listingStatusAudience();
@@ -68,7 +91,7 @@ class WhatsappStatus extends Command
                 return self::FAILURE;
             }
             $ok = $poster->post($listing, null, true);
-            $this->info(($ok ? 'Evolution API deneme paylaşımını kabul etti. ' : 'Deneme paylaşımı doğrulanamadı. ').$listing->slug);
+            $this->info(($ok ? 'API yanıtı alındı. Teslimat doğrulanamadı. ' : 'Deneme paylaşımının sonucu doğrulanamadı. ').$listing->slug);
 
             return $ok ? self::SUCCESS : self::FAILURE;
         }

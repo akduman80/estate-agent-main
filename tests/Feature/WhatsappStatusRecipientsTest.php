@@ -158,10 +158,53 @@ class WhatsappStatusRecipientsTest extends TestCase
         $this->assertSame(2, $metrics['target_count']);
         $this->assertNull($metrics['delivery_count']);
         $this->assertNull($metrics['view_count']);
+        $this->assertNull(WhatsappStatusShare::where('listing_id', $first->id)->firstOrFail()->shared_at);
         $this->assertStringNotContainsString('101@s.whatsapp.net', json_encode($metrics));
         Log::shouldHaveReceived('info')->with('WhatsApp listing status result', \Mockery::on(
             fn (array $entry) => $entry['target_count'] === 3 && $entry['status'] === 'accepted' && $entry['view_count'] === null
         ))->once();
+    }
+
+    public function test_full_audience_message_id_does_not_confirm_later_groups(): void
+    {
+        config(['whatsapp.url' => 'http://127.0.0.1', 'whatsapp.instance' => 'test', 'whatsapp.key' => 'fake']);
+        $this->mock(ListingSocialPreview::class)->shouldReceive('image')->twice()->andReturn(['url' => 'https://zydemlak.com/share.jpg']);
+        $jids = array_map(fn (int $number) => $number.'@s.whatsapp.net', range(1000, 3599));
+        Http::preventStrayRequests();
+        Http::fake([
+            'http://127.0.0.1/' => Http::response(['version' => '2.3.7']),
+            '*/instance/fetchInstances*' => Http::response([['name' => 'test', 'ownerJid' => '100@s.whatsapp.net']]),
+            '*/chat/fetchPrivacySettings/test' => Http::response(['status' => 'all']),
+            '*/chat/findContacts/test' => Http::response(array_map(fn (string $jid) => ['remoteJid' => $jid, 'isSaved' => true], $jids)),
+            '*/message/sendStatus/test' => Http::sequence()->push([
+                'key' => ['remoteJid' => 'status@broadcast', 'id' => 'first-id'], 'status' => 'PENDING',
+            ], 201)->push([
+                'key' => ['remoteJid' => 'status@broadcast', 'id' => 'second-id'], 'status' => 'ERROR',
+            ], 201),
+        ]);
+
+        $poster = app(WhatsappStatusPoster::class);
+        $first = $this->listing();
+        $this->assertFalse($poster->post($first, null, true));
+        $this->assertFalse($poster->post($this->listing('ikinci-ilan'), null, true));
+        $this->travel(1)->days();
+        $this->assertFalse($poster->post($first, null, true));
+
+        $requests = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/message/sendStatus/test'));
+        $this->assertSame([$jids, $jids], $requests->map(fn (array $pair) => $pair[0]['statusJidList'])->values()->all());
+        $shares = WhatsappStatusShare::orderBy('id')->get();
+        $this->assertSame(['unreported_status_groups', 'provider_message_error'], $shares->pluck('error_code')->all());
+        foreach ($shares as $share) {
+            $this->assertSame('uncertain', $share->status);
+            $this->assertNull($share->shared_at);
+            $this->assertNull($share->metrics()['delivery_count']);
+            $this->assertSame(260, $share->metrics()['target_groups'][$share->targetDigest('3599@s.whatsapp.net')]);
+        }
+
+        $this->artisan('whatsapp:status', ['--audit-share' => $shares->first()->id])
+            ->expectsQuestion('WhatsApp adresini girin (ülke kodlu numara, telefon JID veya LID)', '+3599')
+            ->expectsOutput('{"share_id":'.$shares->first()->id.',"targeted":true,"group":260}')
+            ->assertSuccessful();
     }
 
     public function test_uncertain_transport_failure_keeps_the_audience_and_prevents_a_duplicate_status(): void
