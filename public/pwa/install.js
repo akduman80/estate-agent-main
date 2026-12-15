@@ -5,11 +5,19 @@
         navigator.serviceWorker.register('/sw.js').catch(console.error);
     }
     const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    // Pages opened from the ZYDEMLAK Ultra Pro Android app (?kaynak=ultrapro) are already in an app.
+    const ultraProApp = (() => {
+        const fromApp = new URLSearchParams(location.search).get('kaynak') === 'ultrapro';
+        try {
+            if (fromApp) sessionStorage.setItem('zyd.ultrapro', '1');
+            return fromApp || sessionStorage.getItem('zyd.ultrapro') === '1';
+        } catch { return fromApp; }
+    })();
     let promptEvent;
     let banner;
     const remove = () => { banner?.remove(); banner = null; };
     const show = (ios = false) => {
-        if (standalone() || banner) return;
+        if (standalone() || banner || ultraProApp) return;
         const kind = window.zydPwaKind || (location.pathname === '/admin' || location.pathname.startsWith('/admin/') ? 'admin' : 'site');
         try { if (sessionStorage.getItem(`pwa-dismissed-${kind}`)) return; } catch {}
         banner = document.createElement('aside');

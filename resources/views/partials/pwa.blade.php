@@ -5,4 +5,4 @@
 <meta name="apple-mobile-web-app-title" content="{{ match ($pwaKind) { 'admin' => 'ZYDEMLAK Yönetim', 'projects' => 'ZYDEMLAK Projeler', default => 'ZYDEMLAK' } }}">
 <link rel="apple-touch-icon" href="{{ $pwaKind === 'projects' ? '/pwa/admin-192.png' : "/pwa/{$pwaKind}-192.png" }}">
 <script>window.zydPwaKind = @js($pwaKind);</script>
-<script src="/pwa/install.js" defer></script>
+<script src="/pwa/install.js?v={{ filemtime(public_path('pwa/install.js')) }}" defer></script>

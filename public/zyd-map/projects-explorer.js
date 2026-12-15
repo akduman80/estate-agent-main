@@ -4,6 +4,24 @@
     if (!root || root.zydExplorer) return root?.zydExplorer;
     const find = selector => root.querySelector(selector);
     const status = message => { find('[data-status]').textContent = message; };
+    // Keep the map toolbar below the site's sticky header when the page is opened at #projects-map-explorer.
+    // The body's overflow setting makes browsers ignore scroll-margin here, so align with scrollTo as well.
+    const stickyOffset = () => {
+        const header = [...document.querySelectorAll('header')].find(h => ['sticky', 'fixed'].includes(getComputedStyle(h).position));
+        return Math.ceil(header?.getBoundingClientRect().height || 0) + 12;
+    };
+    const applyOffset = () => { root.style.scrollMarginTop = `${stickyOffset()}px`; };
+    const alignToHash = () => {
+        if (!root.id || location.hash !== `#${root.id}`) return;
+        const offset = stickyOffset(), top = root.getBoundingClientRect().top;
+        // Only move a section left under the header by the anchor jump; never undo the visitor's own scrolling.
+        if (top < offset - 1 && top > -root.offsetHeight) window.scrollTo(0, Math.max(0, top + window.scrollY - offset));
+    };
+    applyOffset();
+    window.addEventListener('resize', applyOffset);
+    window.addEventListener('hashchange', alignToHash);
+    requestAnimationFrame(alignToHash);
+    if (document.readyState !== 'complete') window.addEventListener('load', () => setTimeout(alignToHash, 0), { once: true });
     if (!window.L) {
         status('Harita yüklenemedi. Sayfayı yenileyin. Proje listesi aşağıda kullanılabilir.');
         return;

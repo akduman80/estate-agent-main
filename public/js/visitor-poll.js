@@ -1,6 +1,14 @@
 (() => {
     const dialog = document.getElementById('visitor-poll');
-    if (!dialog || window.visitorPollStarted) return;
+    // ZYDEMLAK Ultra Pro opens the site with ?kaynak=ultrapro; keep that tab free of the poll.
+    const ultraProApp = (() => {
+        const fromApp = new URLSearchParams(location.search).get('kaynak') === 'ultrapro';
+        try {
+            if (fromApp) sessionStorage.setItem('zyd.ultrapro', '1');
+            return fromApp || sessionStorage.getItem('zyd.ultrapro') === '1';
+        } catch { return fromApp; }
+    })();
+    if (!dialog || ultraProApp || window.visitorPollStarted) return;
     window.visitorPollStarted = true;
     const read = (store, key, fallback) => { try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; } };
     const write = (store, key, value) => { try { store.setItem(key, JSON.stringify(value)); } catch {} };
