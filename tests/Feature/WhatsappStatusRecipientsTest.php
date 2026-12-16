@@ -207,6 +207,34 @@ class WhatsappStatusRecipientsTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_listing_is_shared_again_after_every_listing_was_shared(): void
+    {
+        config(['whatsapp.url' => 'http://127.0.0.1', 'whatsapp.instance' => 'test', 'whatsapp.key' => 'fake']);
+        WhatsappStatusPoster::saveSettings(['enabled' => true]);
+        $this->mock(ListingSocialPreview::class)->shouldReceive('image')->once()->andReturn(['url' => 'https://zydemlak.com/share.jpg']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'http://127.0.0.1/' => Http::response(['version' => '2.3.7']),
+            '*/instance/fetchInstances*' => Http::response([['name' => 'test', 'ownerJid' => '100@s.whatsapp.net']]),
+            '*/chat/fetchPrivacySettings/test' => Http::response(['status' => 'all']),
+            '*/chat/findContacts/test' => Http::response([['remoteJid' => '101@s.whatsapp.net', 'isSaved' => true]]),
+            '*/message/sendStatus/test' => Http::response(['key' => ['remoteJid' => 'status@broadcast', 'id' => 'again-id']], 201),
+        ]);
+        $listing = $this->listing();
+        WhatsappStatusShare::create([
+            'listing_id' => $listing->id, 'shared_on' => now('Europe/Istanbul')->subDays(5)->toDateString(),
+            'status' => 'accepted', 'shared_at' => now()->subDays(5),
+        ]);
+        $poster = app(WhatsappStatusPoster::class);
+
+        $this->assertTrue($poster->post($listing, '19:00', false));
+        $share = WhatsappStatusShare::sole();
+        $this->assertSame('accepted', $share->status);
+        $this->assertSame(now('Europe/Istanbul')->toDateString(), $share->shared_on->toDateString());
+        $this->assertNull($share->shared_at);
+        $this->assertFalse($poster->post($listing, '19:00', false));
+    }
+
     public function test_uncertain_transport_failure_keeps_the_audience_and_prevents_a_duplicate_status(): void
     {
         config(['whatsapp.url' => 'http://127.0.0.1', 'whatsapp.instance' => 'test', 'whatsapp.key' => 'fake']);

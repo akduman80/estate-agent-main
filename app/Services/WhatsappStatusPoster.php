@@ -6,6 +6,7 @@ use App\Models\Listing;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappStatusShare;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -24,6 +25,7 @@ class WhatsappStatusPoster
     private const SEND_TIMEOUT_SECONDS = 300;
     private const EVOLUTION_STATUS_BATCH_SIZE = 10;
     private const NO_RETRY_STATUSES = ['sending', 'accepted', 'uncertain'];
+    private const RESHARE_AFTER_DAYS = 3;
     public const DEFAULT_MAX_RECIPIENTS = 300;
     private const RECIPIENT_OFFSET_KEY = 'wa_status_recipient_offset';
 
@@ -50,7 +52,40 @@ class WhatsappStatusPoster
     /** Sıradaki ilanlar (önizleme ve paylaşım için). */
     public function queue(int $limit = 10): Collection
     {
-        $settings = self::settings();
+        $fresh = $this->freshListings()
+            ->with('images')
+            ->latest('listings.created_at')
+            ->orderByDesc('listings.id')
+            ->limit($limit)
+            ->get();
+        if ($fresh->count() >= $limit) {
+            return $fresh;
+        }
+
+        // Hiç paylaşılmamış ilan kalmadıysa en uzun süredir paylaşılmayan ilanlar yeniden sıraya girer.
+        $cutoff = now('Europe/Istanbul')->startOfDay()->subDays(self::RESHARE_AFTER_DAYS - 1);
+        $eligible = WhatsappStatusShare::query()->select('listing_id')
+            ->where(fn ($query) => $query->whereNotNull('shared_at')->orWhereIn('status', ['accepted', 'uncertain']))
+            ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'sending'))
+            ->where(fn ($query) => $query->whereNull('shared_on')->orWhere('shared_on', '<', $cutoff->toDateString()))
+            ->where(fn ($query) => $query->whereNull('shared_at')->orWhere('shared_at', '<', $cutoff->copy()->utc()));
+        $lastShared = WhatsappStatusShare::query()->selectRaw('COALESCE(shared_on, shared_at)')
+            ->whereColumn('whatsapp_status_shares.listing_id', 'listings.id')->limit(1);
+        $rotation = $this->publishedListings()
+            ->with('images')
+            ->whereIn('listings.id', $eligible)
+            ->whereNotIn('listings.id', $fresh->pluck('id')->all())
+            ->orderBy($lastShared)
+            ->orderBy('listings.id')
+            ->limit($limit - $fresh->count())
+            ->get();
+
+        return $fresh->concat($rotation)->values();
+    }
+
+    /** Yayındaki, hiç paylaşılmamış (ya da yalnızca başarısız denenmiş) ilanlar. */
+    private function freshListings(): Builder
+    {
         $today = now('Europe/Istanbul')->toDateString();
         $unavailable = WhatsappStatusShare::query()
             ->whereNotNull('listing_id')
@@ -59,14 +94,13 @@ class WhatsappStatusPoster
                 ->orWhereIn('status', self::NO_RETRY_STATUSES)
                 ->orWhere(fn ($query) => $query->where('shared_on', $today)->whereNotNull('status')));
 
+        return $this->publishedListings()->whereNotIn('listings.id', $unavailable->select('listing_id'));
+    }
+
+    private function publishedListings(): Builder
+    {
         return Listing::query()->published()
-            ->with('images')
-            ->when($settings['only_own'], fn ($q) => $q->whereIn('user_id', $this->ownUserIds()))
-            ->whereNotIn('listings.id', $unavailable->select('listing_id'))
-            ->latest('listings.created_at')
-            ->orderByDesc('listings.id')
-            ->limit($limit)
-            ->get();
+            ->when(self::settings()['only_own'], fn ($q) => $q->whereIn('listings.user_id', $this->ownUserIds()));
     }
 
     /** Bir saat dilimi için paylaşım yapar. Aynı dilim aynı gün iki kez çalışmaz. */
@@ -113,13 +147,21 @@ class WhatsappStatusPoster
         $today = $now->toDateString();
         $share = Cache::lock('whatsapp-status:prepare', 60)->get(function () use ($listing, $slot, $isTest, $now, $today) {
             $share = WhatsappStatusShare::firstOrNew(['listing_id' => $listing->id]);
-            if ($share->shared_at
-                || in_array($share->status, self::NO_RETRY_STATUSES, true)
-                || ($share->status !== null && $share->shared_on?->toDateString() === $today)) {
+            $sharedBefore = $share->shared_at !== null || in_array($share->status, ['accepted', 'uncertain'], true);
+            $cutoff = $now->copy()->startOfDay()->subDays(self::RESHARE_AFTER_DAYS - 1);
+            if ($share->status === 'sending'
+                || ($share->status !== null && $share->shared_on?->toDateString() === $today)
+                // Daha önce paylaşılan ilan, ancak hiç paylaşılmamış ilan kalmadığında ve en az 3 gün geçtiyse yeniden paylaşılır.
+                || ($sharedBefore && (
+                    ($share->shared_on !== null && $share->shared_on->toDateString() >= $cutoff->toDateString())
+                    || ($share->shared_at !== null && $share->shared_at->gte($cutoff))
+                    || $this->freshListings()->exists()
+                ))) {
                 return null;
             }
 
             $share->fill([
+                'shared_at' => null,
                 'slot' => $slot, 'is_test' => $isTest, 'shared_on' => $today, 'status' => 'sending',
                 'scheduled_at' => null, 'position' => null,
                 'provider_id' => null, 'error_code' => null,
