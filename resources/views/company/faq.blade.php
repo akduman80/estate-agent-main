@@ -52,6 +52,13 @@
                             @endisset
                         @endforeach
                     </div>
+                    @if(! empty($faq['links']))
+                        <p class="mt-3 text-sm">
+                            @foreach($faq['links'] as $link)
+                                <a href="{{ isset($link['route']) ? route($link['route']) : '#'.$link['anchor'] }}" class="font-bold text-orange-600 hover:text-orange-700">{{ $link['label'] }} →</a>@if(! $loop->last) · @endif
+                            @endforeach
+                        </p>
+                    @endif
                     @if(! empty($faq['sources']))
                         <p class="mt-3 text-xs text-slate-500">Kaynak:
                             @foreach($faq['sources'] as $source)

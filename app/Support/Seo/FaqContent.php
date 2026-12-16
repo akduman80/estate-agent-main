@@ -10,10 +10,17 @@ namespace App\Support\Seo;
 class FaqContent
 {
     /**
-     * @return array<int, array{id: string, question: string, blocks: array<int, array<string, mixed>>, sources: array<int, array{label: string, url: string}>}>
+     * @return array<int, array{id: string, question: string, blocks: array<int, array<string, mixed>>, links?: array<int, array<string, string>>, sources: array<int, array{label: string, url: string}>}>
      */
     public static function items(string $phone, string $email): array
     {
+        // Sayılar sitenin kendi ayarlarından okunur; kural değişirse SSS de kendiliğinden güncellenir.
+        $days = (int) config('listings.publication_days');
+        $grace = (int) config('listings.renewal_grace_days');
+        $photos = (int) config('listings.photos.max_files');
+        $videoSeconds = (int) config('listings.video.max_duration_seconds');
+        $individualLimit = (int) app(\App\Services\ListingQuotaService::class)->defaultLimit(new \App\Models\User(['role' => \App\Enums\UserRole::INDIVIDUAL]));
+
         $address = 'Kazım Karabekir Mah., Beycioğlu Ali Ağa Cad. No: 100/A, Merkez / Osmaniye';
 
         return [
@@ -23,6 +30,73 @@ class FaqContent
                 'blocks' => [
                     ['p' => "www.zydemlak.com'daki \"Tüm İlanlar\" sayfasında il, ilçe, mahalle, fiyat ve metrekareye göre filtreleme yapabilirsiniz. İlçeye ve türe göre hazırlanmış sayfalar da var, örneğin \"Osmaniye Satılık Daire\" veya \"Osmaniye Kadirli Satılık\". Aradığınızı bulamazsanız {$phone} numarasından bizi arayıp ne aradığınızı söyleyebilirsiniz."],
                 ],
+                'sources' => [],
+            ],
+            [
+                'id' => 'haritada-ilan-arama',
+                'question' => 'İlanları haritada görebilir miyim?',
+                'blocks' => [
+                    ['p' => "Evet. \"Haritada İlan Ara\" sayfasında konumunu paylaşan yayındaki ilanlar harita üzerinde gösterilir. İl, ilan türü, kategori, fiyat ve metrekareye göre filtreleme yapabilirsiniz. Konumu gizlenen ilanları \"Tüm İlanlar\" listesinde arayabilirsiniz."],
+                ],
+                'links' => [['label' => 'Haritada İlan Ara', 'route' => 'tools.map'], ['label' => 'Tüm İlanlar', 'route' => 'listings.index']],
+                'sources' => [],
+            ],
+            [
+                'id' => 'siteye-nasil-uye-olunur',
+                'question' => "zydemlak.com'a nasıl üye olunur?",
+                'blocks' => [
+                    ['p' => 'Üye Ol sayfasında iki üyelik türünden birini seçersiniz: bireysel üyelik veya emlak işletmesi üyeliği.'],
+                    ['ul' => [
+                        'Bireysel üyelikte ad, soyad, T.C. kimlik numarası, telefon, e-posta, il, ilçe, mahalle ve şifre istenir. Şifre en az 10 karakter olmalı, büyük harf, küçük harf ve rakam içermelidir.',
+                        'Emlak işletmesi üyeliğinde bunlara ek olarak ofis adı, Taşınmaz Ticareti Yetki Belgesi numarası, vergi dairesi, vergi numarası ve adres istenir. İşletme hesapları yönetici onayından sonra kullanıma açılır.',
+                        'Zorunlu sözleşmeleri onaylamanız gerekir. Güvenliğiniz için e-posta adresinize veya telefonunuza doğrulama kodu gönderilebilir.',
+                    ]],
+                ],
+                'links' => [['label' => 'Üye Ol', 'route' => 'register']],
+                'sources' => [],
+            ],
+            [
+                'id' => 'kac-ilan-yayinlayabilirim',
+                'question' => 'Kaç ilan yayınlayabilirim?',
+                'blocks' => [
+                    ['p' => "Bireysel üyeler, yönetici hesapları için farklı bir sınır belirlemediyse, aynı anda en fazla {$individualLimit} aktif ilan yayınlayabilir. Emlak işletmesi hesaplarının ilan hakkı, hesap panelindeki ilan istatistiklerinde gösterilir. Aktif ilan sayınız sınıra ulaştığında yeni ilan ekleyemezsiniz; yayından kaldırılan veya silinen ilanlar sınıra sayılmaz."],
+                ],
+                'links' => [],
+                'sources' => [],
+            ],
+            [
+                'id' => 'nasil-ilan-verilir',
+                'question' => 'Sitede nasıl ilan verilir?',
+                'blocks' => [
+                    ['ul' => [
+                        'Üye girişi yaptıktan sonra hesap panelinizde İlanlar bölümünden yeni ilan oluşturun.',
+                        "İlan bilgilerini girin; en fazla {$photos} fotoğraf ve en fazla {$videoSeconds} saniyelik bir video ekleyebilirsiniz.",
+                        'Tapulu taşınmazlar için EİDS kimlik ve ilan doğrulamasını tamamlayın. Emlak işletmesi olarak ilan veriyorsanız mal sahibinin e-Devlet üzerinden size yetki vermiş olması gerekir.',
+                        'İlanınızı gönderdiğinizde yönetici onayına düşer. Onaylandıktan sonra yayına girer.',
+                    ]],
+                ],
+                'links' => [],
+                'sources' => [],
+            ],
+            [
+                'id' => 'ilan-suresi-dolunca-ne-olur',
+                'question' => 'İlanım ne kadar süre yayında kalır, süresi dolunca ne olur?',
+                'blocks' => [
+                    ['p' => "İlanlar onaylandıktan sonra {$days} gün yayında kalır. Süre dolmadan 3 gün önce size e-posta gönderilir."],
+                    ['p' => "Süresi dolan ilan yayından kaldırılır. {$grace} gün içinde yenilemezseniz ilan fotoğraflarıyla birlikte kalıcı olarak silinir; silinmeden 2 gün önce size tekrar e-posta gönderilir. İlanı hesap panelinizden veya e-postadaki \"İlanı Yenile\" bağlantısından yenileyebilirsiniz. Yenilenen ilan {$days} gün daha yayında kalır."],
+                    ['p' => 'Yenileme için ilanın EİDS yetkisinin hâlâ geçerli olması ve aktif ilan hakkınızın dolu olmaması gerekir.'],
+                ],
+                'links' => [],
+                'sources' => [],
+            ],
+            [
+                'id' => 'ilandaki-eids-onayi-ne-demek',
+                'question' => 'İlanlardaki EİDS onayı yazısı ne anlama gelir?',
+                'blocks' => [
+                    ['p' => "Bireysel ilanlarda \"Bu Gayrimenkul İçin Eids Onayı Alınmıştır\" yazısı, ilanın Ticaret Bakanlığı'nın EİDS sistemi üzerinden doğrulandığını gösterir. Emlak işletmesi ilanlarında ise işletmenin adı ve yetki belgesi numarası ile birlikte, işletmenin bu gayrimenkul için EİDS sisteminde ilan verme iznine sahip olduğu yazar."],
+                    ['p' => 'Bu yazı yalnızca ilanın doğrulaması geçerli olduğu sürece gösterilir. Yazı, tapu işlemi için yetki veya taşınmazın durumuna dair bir garanti anlamına gelmez; satın almadan önce tapu kaydını mutlaka kontrol edin.'],
+                ],
+                'links' => [['label' => 'EİDS nedir?', 'anchor' => 'eids-nedir']],
                 'sources' => [],
             ],
             [
@@ -57,8 +131,10 @@ class FaqContent
                 'id' => 'ada-parsel-sorgulama',
                 'question' => 'Ada ve parsel sorgulaması nasıl yapılır?',
                 'blocks' => [
-                    ['p' => "Tapu ve Kadastro Genel Müdürlüğü'nün parselsorgu.tkgm.gov.tr adresindeki Parsel Sorgu uygulamasına il, ilçe, mahalle, ada ve parsel numarasını girin. Böylece parselin konumunu ve alanını görebilirsiniz. Tapu kaydınızın ayrıntıları için e-Devlet'teki \"Tapu Bilgileri Sorgulama\" hizmetini kullanabilirsiniz. Sitemizdeki parsel araçları da ada ve parseli harita üzerinde göstermenize yardımcı olur."],
+                    ['p' => "Tapu ve Kadastro Genel Müdürlüğü'nün parselsorgu.tkgm.gov.tr adresindeki Parsel Sorgu uygulamasına il, ilçe, mahalle, ada ve parsel numarasını girin. Böylece parselin konumunu ve alanını görebilirsiniz. Tapu kaydınızın ayrıntıları için e-Devlet'teki \"Tapu Bilgileri Sorgulama\" hizmetini kullanabilirsiniz."],
+                    ['p' => "Sitemizdeki \"Arsa ve Parsel Sorgula\" aracında il, ilçe, mahalle, ada ve parsel bilgilerinizi hazırlayıp resmî TKGM sorgulamasını yeni sekmede açabilirsiniz. Araç TKGM'den veri çekmez ve sorgu bilgilerinizi saklamaz. Parsel bilgisi kesin imar veya mülkiyet onayı değildir."],
                 ],
+                'links' => [['label' => 'Arsa ve Parsel Sorgula', 'route' => 'tools.parcel']],
                 'sources' => [
                     ['label' => 'TKGM Parsel Sorgu', 'url' => 'https://parselsorgu.tkgm.gov.tr/'],
                 ],
@@ -99,7 +175,9 @@ class FaqContent
                 'blocks' => [
                     ['p' => "Konut ve çatılı iş yeri kiralarında yenilenen kira yılındaki artış, bir önceki kira yılındaki tüketici fiyat endeksinin (TÜFE) on iki aylık ortalamalara göre değişim oranını geçemez (Türk Borçlar Kanunu madde 344). Konut kiralarındaki %25'lik geçici sınır 1 Temmuz 2024'te sona erdi."],
                     ['p' => "Hesap şöyle yapılır: yeni kira en fazla eski kira × (1 + TÜFE on iki aylık ortalama değişim oranı) olabilir. Bu oranı TÜİK her ay açıklar. Kira döneminizin başladığı aydan önce açıklanan oranı kullanın. Beş yılı dolduran kira ilişkilerinde taraflar anlaşamazsa kira bedelini, emsal kiraları da dikkate alarak hâkim belirler."],
+                    ['p' => "Sitemizdeki \"Kira Artışı Hesapla\" aracı, mevcut kira ve yenileme tarihine göre TÜİK'in on iki aylık ortalama oranıyla üst sınırı hesaplar. Sonuç bilgilendirme amaçlıdır, kesin mahkeme sonucu değildir."],
                 ],
+                'links' => [['label' => 'Kira Artışı Hesapla', 'route' => 'tools.rent']],
                 'sources' => [
                     ['label' => 'Türk Borçlar Kanunu madde 344', 'url' => 'https://av-saimincekas.com/turk-borclar-kanunu-madde-344/'],
                     ['label' => '%25 sınırının sona ermesi', 'url' => 'https://medyascope.tv/2024/07/01/yuzde-25-siniri-sona-erdi-kira-artislari-tufeye-gore-belirlenecek/'],
