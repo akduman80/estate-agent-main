@@ -57,11 +57,7 @@ Schedule::command('whatsapp:status')
     ->withoutOverlapping(30)
     ->runInBackground();
 
-Schedule::command('whatsapp-status:prepare')
-    ->everyFiveMinutes()
-    ->timezone(\App\Services\WhatsappStatusQueue::TIMEZONE)
-    ->between('09:00', '23:59')
-    ->withoutOverlapping(10);
+// Not: elle paylaşım kuyruğu (whatsapp-status:prepare) zamanlanmaz; yeni ilanları ayırıp otomatik paylaşımı boş bırakıyordu.
 
 // Özel gün videoları: Cuma 11:00, bayram/Ramazan 08:00, kandil 17:00, resmî bayram 12:00 (Türkiye saati).
 // Ayarlar: Admin > Sistem > Özel Gün Videoları. Her gün bir kez paylaşılır.

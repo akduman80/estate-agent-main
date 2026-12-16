@@ -67,6 +67,17 @@ class WhatsappStatusQueueTest extends TestCase
         $this->assertTrue($share->refresh()->shared_at->equalTo($sharedAt));
     }
 
+    public function test_automatic_status_queue_uses_unshared_manual_reservations(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-16 09:00', 'Europe/Istanbul'));
+        $reserved = $this->listing('reserved', '2026-12-10');
+        $confirmed = $this->listing('confirmed', '2026-12-11');
+        WhatsappStatusShare::create(['listing_id' => $reserved->id, 'scheduled_at' => now()->subDays(2), 'position' => 1]);
+        WhatsappStatusShare::create(['listing_id' => $confirmed->id, 'scheduled_at' => now()->subDays(2), 'position' => 2, 'shared_at' => now()->subDays(2)]);
+
+        $this->assertSame([$reserved->id], app(\App\Services\WhatsappStatusPoster::class)->queue(5)->pluck('id')->all());
+    }
+
     private function scheduledListingIds(): array
     {
         return WhatsappStatusShare::whereNotNull('scheduled_at')

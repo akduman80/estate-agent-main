@@ -54,8 +54,8 @@ class WhatsappStatusPoster
         $today = now('Europe/Istanbul')->toDateString();
         $unavailable = WhatsappStatusShare::query()
             ->whereNotNull('listing_id')
-            ->where(fn ($query) => $query->whereNotNull('scheduled_at')
-                ->orWhereNotNull('shared_at')
+            // Elle paylaşım kuyruğunda ayrılmış ama hiç paylaşılmamış kayıtlar otomatik paylaşıma açıktır.
+            ->where(fn ($query) => $query->whereNotNull('shared_at')
                 ->orWhereIn('status', self::NO_RETRY_STATUSES)
                 ->orWhere(fn ($query) => $query->where('shared_on', $today)->whereNotNull('status')));
 
@@ -80,7 +80,11 @@ class WhatsappStatusPoster
         $today = now('Europe/Istanbul')->toDateString();
         $done = WhatsappStatusShare::where('shared_on', $today)->where('slot', $slot)->where('is_test', false)->count();
         $count = 0;
-        foreach ($this->queue(max(0, $settings['per_slot'] - $done)) as $index => $listing) {
+        $listings = $this->queue(max(0, $settings['per_slot'] - $done));
+        if ($done < $settings['per_slot'] && $listings->isEmpty() && Cache::add('whatsapp-status:empty-warned:'.$today.':'.$slot, true, now()->addDay())) {
+            Log::warning('WhatsApp listing status queue is empty', ['slot' => $slot]);
+        }
+        foreach ($listings as $index => $listing) {
             if ($index > 0) {
                 sleep(20);
             }
@@ -109,7 +113,7 @@ class WhatsappStatusPoster
         $today = $now->toDateString();
         $share = Cache::lock('whatsapp-status:prepare', 60)->get(function () use ($listing, $slot, $isTest, $now, $today) {
             $share = WhatsappStatusShare::firstOrNew(['listing_id' => $listing->id]);
-            if ($share->scheduled_at || $share->shared_at
+            if ($share->shared_at
                 || in_array($share->status, self::NO_RETRY_STATUSES, true)
                 || ($share->status !== null && $share->shared_on?->toDateString() === $today)) {
                 return null;
@@ -117,6 +121,7 @@ class WhatsappStatusPoster
 
             $share->fill([
                 'slot' => $slot, 'is_test' => $isTest, 'shared_on' => $today, 'status' => 'sending',
+                'scheduled_at' => null, 'position' => null,
                 'provider_id' => null, 'error_code' => null,
                 'created_at' => $now->copy()->utc(), 'updated_at' => $now->copy()->utc(),
             ])->save();
