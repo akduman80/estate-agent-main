@@ -2,8 +2,8 @@
     $seoLanding = $seoLanding ?? null;
     $pageTitle = $seoLanding ? $seoLanding['title'] : 'Tüm İlanlar';
     $pageDescription = $seoLanding
-        ? $seoLanding['title'].': EİDS doğrulamalı güncel '.number_format($seoLanding['total'], 0, ',', '.').' ilan, fiyatlar, fotoğraflar ve konum bilgileri ZYDEMLAK - Ziyade Emlak\'ta.'
-        : 'EİDS doğrulamalı satılık ve kiralık gayrimenkul ilanlarını konum, fiyat ve özelliklerine göre inceleyin.';
+        ? $seoLanding['title'].': güncel '.number_format($seoLanding['total'], 0, ',', '.').' ilan, fiyatlar, fotoğraflar ve konum bilgileri ZYDEMLAK - Ziyade Emlak\'ta.'
+        : 'Satılık ve kiralık gayrimenkul ilanlarını konum, fiyat ve özelliklerine göre inceleyin.';
     $activeFilters = collect([
         'q' => request('q') ? 'Arama: '.request('q') : null,
         'city' => request('city') ? 'İl: '.request('city') : null,
@@ -50,7 +50,7 @@
                             @if($seoLanding['min_price'] && $seoLanding['max_price'] && $seoLanding['total'] > 1)
                                 Fiyatlar {{ number_format((float) $seoLanding['min_price'], 0, ',', '.') }} TL ile {{ number_format((float) $seoLanding['max_price'], 0, ',', '.') }} TL arasında.
                             @endif
-                            Tüm ilanlar EİDS ile doğrulanır; detaylar, fotoğraflar ve iletişim için ilana tıklayın.
+                            Detaylar, fotoğraflar ve iletişim için ilana tıklayın.
                         </p>
                     @else
                         <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300">Satılık ve kiralık taşınmazları karşılaştırın; konum, fiyat ve özellik filtreleriyle aradığınız ilana daha hızlı ulaşın.</p>

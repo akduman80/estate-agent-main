@@ -64,9 +64,17 @@ class ListingController extends Controller
             ->paginate(12)
             ->withQueryString();
 
+        // Önerilen ilanlar, sayfadaki il / ilçe / durum / tür seçimine uyar (ör. kiralık sayfada yalnızca kiralık).
+        // Listede zaten görünen ilanlar tekrar önerilmez; uygun ilan kalmazsa öneri bölümü gizlenir.
         $recommendedListings = Listing::query()
             ->with(['images', 'eidsVerification', 'user'])
             ->published()
+            ->when($filter('city') !== '', fn ($query) => $query->where('city_id', $filter('city')))
+            ->when($filter('district') !== '', fn ($query) => $query->where('district_id', $filter('district')))
+            ->when($filter('neighborhood') !== '', fn ($query) => $query->where('neighborhood_id', $filter('neighborhood')))
+            ->when($filter('type') !== '', fn ($query) => $query->where('type', $filter('type')))
+            ->when($filter('category') !== '', fn ($query) => $query->where('category', $filter('category')))
+            ->whereKeyNot($listings->getCollection()->modelKeys())
             ->orderByDesc('is_featured')
             ->latest()
             ->take(4)
