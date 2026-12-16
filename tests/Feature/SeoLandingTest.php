@@ -11,6 +11,12 @@ class SeoLandingTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
     public function test_osmaniye_landing_pages_and_listing_index_are_available(): void
     {
         $this->get('/emlak/osmaniye')->assertOk();
