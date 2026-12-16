@@ -25,6 +25,11 @@
             $seoOrigin = preg_replace('~^http:~', 'https:', $seoOrigin);
         }
         $seoCurrentUrl = $seoOrigin.'/'.ltrim(request()->path() === '/' ? '' : request()->path(), '/');
+        // Sayfalı listelerde (?page=2 ...) her sayfa kendi canonical adresini taşır; ilk sayfa sade adreste kalır.
+        $seoPage = (int) request()->query('page', 1);
+        if ($seoPage > 1 && ! request()->routeIs('home')) {
+            $seoCurrentUrl .= '?page='.$seoPage;
+        }
         $seoNoindex = request()->routeIs('register', 'register.*', 'password.*', 'verification.*', 'two-factor.*', 'phone.*', 'account.*', 'login');
         $seoLogoAbsolute = str_starts_with($logoUrl, 'http') ? $logoUrl : $seoOrigin.'/'.ltrim($logoUrl, '/');
     @endphp

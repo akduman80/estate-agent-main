@@ -18,7 +18,7 @@ class SitemapController extends Controller
 {
     public function __invoke(): Response
     {
-        $xml = Cache::store('file')->remember('seo.sitemap.xml.v3', now()->addMinutes(30), fn () => $this->build());
+        $xml = Cache::store('file')->remember('seo.sitemap.xml.v4', now()->addMinutes(30), fn () => $this->build());
 
         return response($xml, 200)
             ->header('Content-Type', 'application/xml; charset=UTF-8')
@@ -39,8 +39,10 @@ class SitemapController extends Controller
             $urls[] = ['loc' => $this->absolute(route($route, [], false)), 'lastmod' => null, 'changefreq' => $freq, 'priority' => $priority];
         }
 
-        $this->collect($urls, fn () => Listing::query()->published()->latest('updated_at')->get(['id', 'slug', 'updated_at']),
-            'listings.show', 'listing', 'daily', '0.8');
+        // Görsel sitemap: ilan fotoğrafları, ilan sayfasında herkese gösterilen filigranlı kopyalardır.
+        $this->collect($urls, fn () => Listing::query()->published()->with('images')->latest('updated_at')->get(['id', 'slug', 'updated_at']),
+            'listings.show', 'listing', 'daily', '0.8',
+            fn (Listing $listing) => $listing->images->take(10)->map(fn ($image) => $this->absolute(\App\Services\ListingPhoto::url($image)))->all());
 
         $this->collect($urls, fn () => Post::query()->where('status', 'published')
             ->where(fn ($query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now()))
@@ -63,7 +65,7 @@ class SitemapController extends Controller
             report($exception);
         }
 
-        $lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
+        $lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'];
 
         foreach ($urls as $url) {
             $lines[] = '  <url>';
@@ -73,6 +75,9 @@ class SitemapController extends Controller
             }
             $lines[] = '    <changefreq>'.$url['changefreq'].'</changefreq>';
             $lines[] = '    <priority>'.$url['priority'].'</priority>';
+            foreach ($url['images'] ?? [] as $image) {
+                $lines[] = '    <image:image><image:loc>'.e($image).'</image:loc></image:image>';
+            }
             $lines[] = '  </url>';
         }
 
@@ -81,7 +86,7 @@ class SitemapController extends Controller
         return implode("\n", $lines)."\n";
     }
 
-    private function collect(array &$urls, callable $query, string $route, string $parameter, string $freq, string $priority): void
+    private function collect(array &$urls, callable $query, string $route, string $parameter, string $freq, string $priority, ?callable $images = null): void
     {
         try {
             foreach ($query() as $model) {
@@ -94,6 +99,7 @@ class SitemapController extends Controller
                     'lastmod' => $model->updated_at?->toAtomString(),
                     'changefreq' => $freq,
                     'priority' => $priority,
+                    'images' => $images ? $images($model) : [],
                 ];
             }
         } catch (Throwable $exception) {

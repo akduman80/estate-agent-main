@@ -21,6 +21,46 @@
 @endphp
 
 <x-layouts.modern :title="$pageTitle.' | ZYDEMLAK'" :description="$pageDescription" :noindex="$seoLanding !== null && $seoLanding['total'] === 0">
+    @if($seoLanding && $seoLanding['total'] > 0)
+        @push('head')
+            @php
+                $seoLandingUrl = request()->url();
+                $seoLandingLd = [
+                    '@context' => 'https://schema.org',
+                    '@graph' => [
+                        [
+                            '@type' => 'CollectionPage',
+                            '@id' => $seoLandingUrl.'#webpage',
+                            'name' => $pageTitle,
+                            'description' => $pageDescription,
+                            'url' => $seoLandingUrl,
+                            'inLanguage' => 'tr-TR',
+                            'about' => ['@type' => 'Place', 'name' => trim(\App\Support\SeoLandings::CITY.' '.($seoLanding['district'] ?? '')), 'address' => array_filter(['@type' => 'PostalAddress', 'addressLocality' => $seoLanding['district'], 'addressRegion' => \App\Support\SeoLandings::CITY, 'addressCountry' => 'TR'])],
+                            'mainEntity' => [
+                                '@type' => 'ItemList',
+                                'numberOfItems' => $seoLanding['total'],
+                                'itemListElement' => $listings->getCollection()->values()->map(fn ($item, $index) => [
+                                    '@type' => 'ListItem',
+                                    'position' => ($listings->firstItem() ?? 1) + $index,
+                                    'url' => route('listings.show', $item->slug),
+                                    'name' => $item->title,
+                                ])->all(),
+                            ],
+                        ],
+                        [
+                            '@type' => 'BreadcrumbList',
+                            'itemListElement' => [
+                                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Anasayfa', 'item' => route('home')],
+                                ['@type' => 'ListItem', 'position' => 2, 'name' => 'Tüm İlanlar', 'item' => route('listings.index')],
+                                ['@type' => 'ListItem', 'position' => 3, 'name' => $pageTitle, 'item' => $seoLandingUrl],
+                            ],
+                        ],
+                    ],
+                ];
+            @endphp
+            <script type="application/ld+json">{!! json_encode($seoLandingLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+        @endpush
+    @endif
     <main class="flex-1">
         <div class="border-b border-slate-200 bg-white">
             <div class="mx-auto max-w-7xl px-4 py-3 text-xs text-slate-500 sm:px-6 lg:px-8">

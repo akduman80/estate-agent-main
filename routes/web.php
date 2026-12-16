@@ -27,6 +27,7 @@ use App\Livewire\BlogList;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/sitemap.xml', \App\Http\Controllers\SitemapController::class)->name('sitemap');
+Route::get('/llms.txt', \App\Http\Controllers\LlmsTxtController::class)->name('seo.llms');
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::view('/harfzade', 'games.harfzade')->name('games.harfzade');
 Route::get('/emlak/{slug}', \App\Http\Controllers\SeoLandingController::class)->where('slug', 'osmaniye(-[a-z0-9]+)*')->name('seo.landing');
