@@ -77,6 +77,7 @@
                         'addressCountry' => 'TR',
                     ],
                     'areaServed' => ['@type' => 'City', 'name' => 'Osmaniye'],
+                    'sameAs' => array_values(config('seo.company.social', [])),
                 ],
                 [
                     '@type' => 'WebSite',
@@ -215,6 +216,8 @@
                 <div>
                     <h2 class="mb-4 border-l-2 border-orange-500 pl-2 text-sm font-bold text-white">Kurumsal</h2>
                     <div class="space-y-2 text-xs">
+                        <a href="{{ route('seo.about') }}" class="block hover:text-orange-400">Hakkımızda</a>
+                        <a href="{{ route('seo.faq') }}" class="block hover:text-orange-400">Sık Sorulan Sorular</a>
                         <a href="{{ route('contact') }}" class="block hover:text-orange-400">İletişim</a>
                         <a href="{{ route('register') }}" class="block hover:text-orange-400">Üye Ol</a>
                         <a href="{{ route('login') }}" class="block hover:text-orange-400">Giriş Yap</a>

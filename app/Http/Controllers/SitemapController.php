@@ -18,7 +18,7 @@ class SitemapController extends Controller
 {
     public function __invoke(): Response
     {
-        $xml = Cache::store('file')->remember('seo.sitemap.xml.v4', now()->addMinutes(30), fn () => $this->build());
+        $xml = Cache::store('file')->remember('seo.sitemap.xml.v5', now()->addMinutes(30), fn () => $this->build());
 
         return response($xml, 200)
             ->header('Content-Type', 'application/xml; charset=UTF-8')
@@ -35,6 +35,8 @@ class SitemapController extends Controller
             ['projects.index', 'weekly', '0.8'],
             ['blogs.index', 'daily', '0.7'],
             ['contact', 'monthly', '0.5'],
+            ['seo.about', 'monthly', '0.5'],
+            ['seo.faq', 'monthly', '0.6'],
         ] as [$route, $freq, $priority]) {
             $urls[] = ['loc' => $this->absolute(route($route, [], false)), 'lastmod' => null, 'changefreq' => $freq, 'priority' => $priority];
         }

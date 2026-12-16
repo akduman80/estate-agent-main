@@ -52,6 +52,8 @@ Route::get('/harita', fn () => view('shared-map', ['mapRecords' => \App\Services
 Route::get('/projeler/{project:slug}', [ProjectController::class, 'show'])->name('projects.show');
 
 Route::get('/iletisim', ContactController::class)->name('contact');
+Route::get('/hakkimizda', [\App\Http\Controllers\CompanyPageController::class, 'about'])->name('seo.about');
+Route::get('/sss', [\App\Http\Controllers\CompanyPageController::class, 'faq'])->name('seo.faq');
 
 Route::get('/konum/ilceler', [LocationController::class, 'districts'])
     ->name('locations.districts');

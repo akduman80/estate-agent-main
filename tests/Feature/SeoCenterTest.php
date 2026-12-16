@@ -19,6 +19,9 @@ class SeoCenterTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
+        // Site haritası ve llms.txt dosya önbelleğinde tutulur; testler birbirini etkilemesin.
+        \Illuminate\Support\Facades\Cache::store('file')->forget('seo.sitemap.xml.v5');
+        \Illuminate\Support\Facades\Cache::store('file')->forget('seo.llms.txt.v2');
     }
 
     public function test_robots_parser_respects_specific_groups_and_longest_match(): void

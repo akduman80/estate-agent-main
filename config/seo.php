@@ -8,6 +8,22 @@
 return [
     'enabled' => (bool) env('SEO_CENTER_ENABLED', true),
 
+    // Hakkımızda ve SSS sayfalarındaki firma bilgileri (İlhan Akduman'ın verdiği bilgiler, 16.12.2026).
+    'company' => [
+        'legal_owner' => 'İlhan Akduman',
+        'license_number' => '8000022',
+        'opening_hours' => '08:00 - 17:00',
+        'whatsapp' => '0530 360 77 69',
+        'social' => [
+            'Instagram' => 'https://www.instagram.com/zydemlak/',
+            'Facebook' => 'https://www.facebook.com/zydemlak',
+            'YouTube' => 'https://www.youtube.com/channel/UCpvN-IHD43qyHgh6ADiJjUA',
+        ],
+    ],
+
+    // Hakkımızda ve SSS metinlerinin son güncelleme tarihi; yayına alındığı gün güncellenir.
+    'content_updated' => env('SEO_CONTENT_UPDATED', '2026-12-16'),
+
     // Arama ve kullanıcı adına sayfa açan yapay zekâ botları (eğitim botları değildir).
     'search_bots' => [
         'Googlebot' => 'Google Arama',

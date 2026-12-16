@@ -18,7 +18,7 @@ class LlmsTxtController extends Controller
     {
         abort_unless(config('seo.enabled'), 404);
 
-        $body = Cache::store('file')->remember('seo.llms.txt.v1', now()->addMinutes(30), fn () => $this->build());
+        $body = Cache::store('file')->remember('seo.llms.txt.v2', now()->addMinutes(30), fn () => $this->build());
 
         return response($body, 200)->header('Content-Type', 'text/plain; charset=UTF-8');
     }
@@ -38,12 +38,16 @@ class LlmsTxtController extends Controller
             '- Telefon: '.$phone,
             '- E-posta: '.$email,
             '- Adres: Kazım Karabekir Mah., Beycioğlu Ali Ağa Cad. No: 100/A, 80010 Merkez / Osmaniye',
+            '- Çalışma saatleri: '.config('seo.company.opening_hours', ''),
+            '- Taşınmaz Ticareti Yetki Belgesi no: '.config('seo.company.license_number', ''),
             '- İletişim sayfası: '.route('contact'),
             '',
             '## Önemli sayfalar',
             '- [Tüm ilanlar]('.route('listings.index').')',
             '- [Projeler ve proje haritası]('.route('projects.index').')',
             '- [Emlak haberleri]('.route('blogs.index').')',
+            '- [Hakkımızda]('.route('seo.about').')',
+            '- [Sık sorulan sorular: ev ve arsa alırken dikkat edilecekler, ada parsel, EİDS, kira artışı]('.route('seo.faq').')',
             '',
         ];
 
