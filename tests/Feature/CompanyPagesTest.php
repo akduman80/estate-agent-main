@@ -51,6 +51,7 @@ class CompanyPagesTest extends TestCase
         $agent = $this->jsonLd($html, 'RealEstateAgent');
         $this->assertSame('Ziyade Emlak', $agent['name']);
         $this->assertContains('https://www.youtube.com/channel/UCpvN-IHD43qyHgh6ADiJjUA', $agent['sameAs']);
+        $this->assertContains('https://x.com/zydemlak', $agent['sameAs']);
         $this->assertCount(7, $agent['areaServed']);
         $this->assertArrayNotHasKey('aggregateRating', $agent);
         $this->assertSame('AboutPage', $this->jsonLd($html, 'AboutPage')['@type']);

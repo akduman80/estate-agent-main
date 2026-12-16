@@ -18,6 +18,7 @@ return [
             'Instagram' => 'https://www.instagram.com/zydemlak/',
             'Facebook' => 'https://www.facebook.com/zydemlak',
             'YouTube' => 'https://www.youtube.com/channel/UCpvN-IHD43qyHgh6ADiJjUA',
+            'X' => 'https://x.com/zydemlak',
         ],
     ],
 
