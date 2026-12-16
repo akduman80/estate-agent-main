@@ -21,9 +21,8 @@ use Illuminate\Support\Str;
  */
 class WhatsappStatusPoster
 {
-    // Evolution processes the full audience in batches before returning the status ID.
+    // Evolution 2.3.7 sends the status to the full audience in one message.
     private const SEND_TIMEOUT_SECONDS = 300;
-    private const EVOLUTION_STATUS_BATCH_SIZE = 10;
     private const NO_RETRY_STATUSES = ['sending', 'accepted', 'uncertain'];
     private const RESHARE_AFTER_DAYS = 3;
     public const DEFAULT_MAX_RECIPIENTS = 300;
@@ -207,9 +206,10 @@ class WhatsappStatusPoster
             $path = '/message/sendStatus/'.$this->client->instancePath();
             $metrics['target_count'] = count($recipients);
             $metrics['audience_fingerprint'] = hash_hmac('sha256', implode("\n", $recipients), (string) config('app.key'));
-            $metrics['target_group_count'] = (int) ceil(count($recipients) / self::EVOLUTION_STATUS_BATCH_SIZE);
-            foreach ($recipients as $index => $jid) {
-                $targetGroups[$share->targetDigest($jid)] = intdiv($index, self::EVOLUTION_STATUS_BATCH_SIZE) + 1;
+            // Tek mesaj: tüm alıcılar aynı (tek) gruptadır.
+            $metrics['target_group_count'] = 1;
+            foreach ($recipients as $jid) {
+                $targetGroups[$share->targetDigest($jid)] = 1;
             }
             $requestStarted = hrtime(true);
             $response = $this->client->request('POST', $path, $payload, timeout: self::SEND_TIMEOUT_SECONDS);
@@ -217,11 +217,10 @@ class WhatsappStatusPoster
                 $id = $response->json('key.id');
                 $hasMessageId = is_string($id) && $id !== '' && $response->json('key.remoteJid') === 'status@broadcast';
                 $providerError = in_array($response->json('status'), ['ERROR', 0, '0'], true);
-                $accepted = $hasMessageId && ! $providerError && $metrics['target_group_count'] === 1;
+                $accepted = $hasMessageId && ! $providerError;
                 $error = match (true) {
                     $providerError => 'provider_message_error',
                     ! $hasMessageId => 'unconfirmed_status_response',
-                    ! $accepted => 'unreported_status_groups',
                     default => null,
                 };
                 $share->update([
