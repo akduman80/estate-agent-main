@@ -12,7 +12,7 @@ class ListingQuotaService
     {
         return match ($user->role) {
             UserRole::INDIVIDUAL => 10,
-            UserRole::AGENT => 100,
+            UserRole::AGENT => 50,
             default => null,
         };
     }

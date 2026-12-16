@@ -23,7 +23,7 @@ class ListingQuotaTest extends TestCase
         $agent = User::factory()->create(['role' => UserRole::AGENT]);
 
         $this->assertSame(10, $service->effectiveLimit($individual));
-        $this->assertSame(100, $service->effectiveLimit($agent));
+        $this->assertSame(50, $service->effectiveLimit($agent));
     }
 
     public function test_supervisor_override_replaces_the_membership_default(): void

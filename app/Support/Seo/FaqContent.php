@@ -19,7 +19,9 @@ class FaqContent
         $grace = (int) config('listings.renewal_grace_days');
         $photos = (int) config('listings.photos.max_files');
         $videoSeconds = (int) config('listings.video.max_duration_seconds');
-        $individualLimit = (int) app(\App\Services\ListingQuotaService::class)->defaultLimit(new \App\Models\User(['role' => \App\Enums\UserRole::INDIVIDUAL]));
+        $quota = app(\App\Services\ListingQuotaService::class);
+        $individualLimit = (int) $quota->defaultLimit(new \App\Models\User(['role' => \App\Enums\UserRole::INDIVIDUAL]));
+        $businessLimit = (int) $quota->defaultLimit(new \App\Models\User(['role' => \App\Enums\UserRole::AGENT]));
 
         $address = 'Kazım Karabekir Mah., Beycioğlu Ali Ağa Cad. No: 100/A, Merkez / Osmaniye';
 
@@ -59,7 +61,7 @@ class FaqContent
                 'id' => 'kac-ilan-yayinlayabilirim',
                 'question' => 'Kaç ilan yayınlayabilirim?',
                 'blocks' => [
-                    ['p' => "Bireysel üyeler, yönetici hesapları için farklı bir sınır belirlemediyse, aynı anda en fazla {$individualLimit} aktif ilan yayınlayabilir. Emlak işletmesi hesaplarının ilan hakkı, hesap panelindeki ilan istatistiklerinde gösterilir. Aktif ilan sayınız sınıra ulaştığında yeni ilan ekleyemezsiniz; yayından kaldırılan veya silinen ilanlar sınıra sayılmaz."],
+                    ['p' => "Yönetici hesabınız için farklı bir sınır belirlemediyse bireysel üyeler aynı anda en fazla {$individualLimit}, emlak işletmeleri en fazla {$businessLimit} aktif ilan yayınlayabilir. Güncel ilan hakkınız hesap panelindeki ilan istatistiklerinde gösterilir. Aktif ilan sayınız sınıra ulaştığında yeni ilan ekleyemezsiniz; yayından kaldırılan veya silinen ilanlar sınıra sayılmaz."],
                 ],
                 'links' => [],
                 'sources' => [],

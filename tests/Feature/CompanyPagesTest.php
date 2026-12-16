@@ -84,7 +84,7 @@ class CompanyPagesTest extends TestCase
         config(['listings.publication_days' => 30, 'listings.renewal_grace_days' => 10]);
 
         $response = $this->get('/sss')->assertOk()
-            ->assertSee('en fazla 10 aktif ilan')
+            ->assertSee('aynı anda en fazla 10, emlak işletmeleri en fazla 50 aktif ilan')
             ->assertSee('30 gün yayında kalır')
             ->assertSee('10 gün içinde yenilemezseniz')
             ->assertSee('en fazla '.config('listings.photos.max_files').' fotoğraf')
