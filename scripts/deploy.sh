@@ -32,6 +32,10 @@ echo "Fetching $DEPLOY_BRANCH..."
 git -c safe.directory="$PROJECT_ROOT" pull --ff-only origin "$DEPLOY_BRANCH"
 
 composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+
+# composer'in calistirdigi "filament:upgrade", Filament varliklarini paket surumuyle yeniden yazar.
+# Repodaki duzeltilmis FilePond dosyasi (zaman asimi, Turkce hata mesajlari, silme onayi) kaybolmasin.
+git -c safe.directory="$PROJECT_ROOT" checkout -- public/js/filament/forms/components/file-upload.js
 npm ci --no-audit --no-fund
 npm run build
 
