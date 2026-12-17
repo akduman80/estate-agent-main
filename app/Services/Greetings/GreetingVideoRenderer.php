@@ -7,7 +7,7 @@ use RuntimeException;
 use Symfony\Component\Process\Process;
 
 /**
- * Özel gün videosu (1080x1920, 15 sn, sessiz ses izi) üretir: 3 sahne (tebrik, mesaj, ZYDEMLAK kartı),
+ * Özel gün videosu (720x1280 çıktı, ~400 KB, 15 sn, sessiz ses izi) üretir: 3 sahne (tebrik, mesaj, ZYDEMLAK kartı),
  * yavaş yakınlaşma ve geçişlerle. GD + ffmpeg kullanır; harici servis yoktur.
  */
 class GreetingVideoRenderer
@@ -54,15 +54,17 @@ class GreetingVideoRenderer
                 $filters[] = "[{$i}:v]scale=1188:2112,zoompan=z='min(zoom+0.0006,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=".(int) ($dur * 30).':s=1080x1920:fps=30,setsar=1,format=yuv420p'."[v{$i}]";
             }
             $filters[] = "[v0][v1]xfade=transition=fade:duration={$fade}:offset=".($dur - $fade).'[x1]';
-            $filters[] = "[x1][v2]xfade=transition=fade:duration={$fade}:offset=".(2 * $dur - 2 * $fade).',fade=t=in:st=0:d=0.5,fade=t=out:st='.(3 * $dur - 2 * $fade - 0.6).':d=0.6[vout]';
+            $filters[] = "[x1][v2]xfade=transition=fade:duration={$fade}:offset=".(2 * $dur - 2 * $fade).',fade=t=in:st=0:d=0.5,fade=t=out:st='.(3 * $dur - 2 * $fade - 0.6).':d=0.6,scale=720:1280,setsar=1[vout]';
             $total = 3 * $dur - 2 * $fade;
 
             $cmd = array_merge([config('news_video.ffmpeg', 'ffmpeg'), '-nostdin', '-hide_banner', '-loglevel', 'error', '-y'],
                 $inputs,
                 ['-f', 'lavfi', '-t', (string) $total, '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100',
                     '-filter_complex_threads', '1', '-filter_complex', implode(';', $filters), '-map', '[vout]', '-map', '3:a',
-                    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-r', '30',
-                    '-c:a', 'aac', '-b:a', '96k', '-shortest', '-movflags', '+faststart', '-f', 'mp4', $outputPath]);
+                    // WhatsApp Durum: Evolution videoyu her 10 kişilik grup için ayrı yükler; dosya küçük olmalı (~400 KB).
+                    '-c:v', 'libx264', '-profile:v', 'main', '-level', '3.1', '-preset', 'medium',
+                    '-b:v', '220k', '-maxrate', '300k', '-bufsize', '600k', '-pix_fmt', 'yuv420p', '-r', '30',
+                    '-c:a', 'aac', '-b:a', '48k', '-ac', '1', '-shortest', '-movflags', '+faststart', '-f', 'mp4', $outputPath]);
             $process = new Process($cmd);
             $process->setTimeout(300);
             $process->run();
