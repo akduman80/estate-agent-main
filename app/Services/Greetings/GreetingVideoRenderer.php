@@ -79,6 +79,18 @@ class GreetingVideoRenderer
         }
     }
 
+    /** Videonun tebrik sahnesinden (3. saniye) JPEG kare çıkarır; WhatsApp Durum'da resim olarak paylaşılır. */
+    public function still(string $videoPath, string $imagePath): void
+    {
+        $process = new Process([config('news_video.ffmpeg', 'ffmpeg'), '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
+            '-ss', '3', '-i', $videoPath, '-frames:v', '1', '-q:v', '3', '-f', 'image2', $imagePath]);
+        $process->setTimeout(60);
+        $process->run();
+        if (! $process->isSuccessful() || ! is_file($imagePath) || filesize($imagePath) < 1000) {
+            throw new RuntimeException('Resim oluşturulamadı: '.mb_substr($process->getErrorOutput(), 0, 300));
+        }
+    }
+
     private function sceneTitle(array $day, array $t): GdImage
     {
         $img = $this->canvas($t);

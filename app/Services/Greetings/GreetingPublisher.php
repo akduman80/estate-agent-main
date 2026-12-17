@@ -67,7 +67,7 @@ class GreetingPublisher
 
     public function preview(array $day): string
     {
-        return $this->renderAndStore($day, 'onizleme');
+        return $this->renderAndStore($day, 'onizleme')['video'];
     }
 
     public function publish(array $day): array
@@ -77,8 +77,10 @@ class GreetingPublisher
         $result = ['title' => $day['title'], 'date' => $day['date'], 'at' => now('Europe/Istanbul')->format('d.m.Y H:i')];
 
         try {
-            $url = $this->renderAndStore($day, 'video');
+            $media = $this->renderAndStore($day, 'video');
+            $url = $media['video'];
             $result['video'] = $url;
+            $result['image'] = $media['image'];
         } catch (\Throwable $exception) {
             report($exception);
             $result['error'] = 'video: '.$exception->getMessage();
@@ -94,7 +96,7 @@ class GreetingPublisher
             }
             try {
                 $result[$channel] = match ($channel) {
-                    'whatsapp' => $this->whatsapp($url, $caption),
+                    'whatsapp' => $this->whatsapp($media['image'], $caption),
                     'instagram' => $this->instagram($url, $caption),
                     'facebook' => $this->facebook($url, $caption),
                 };
@@ -130,42 +132,54 @@ class GreetingPublisher
         Setting::clearCache('greetings_log');
     }
 
-    private function renderAndStore(array $day, string $prefix): string
+    /** @return array{video: string, image: string} */
+    private function renderAndStore(array $day, string $prefix): array
     {
         $tmp = tempnam(sys_get_temp_dir(), 'zydv');
+        $still = $tmp === false ? false : $tmp.'.jpg';
         if ($tmp === false) {
             throw new RuntimeException('Geçici video dosyası oluşturulamadı.');
         }
         try {
             $this->renderer->render($day, $tmp);
+            $this->renderer->still($tmp, $still);
             $disk = Storage::disk(config('news_video.disk', 'public'));
-            $path = 'ozel-gun-'.$prefix.'-'.$day['date'].'-'.Str::slug($day['type']).'-'.Str::lower(Str::random(6)).'.mp4';
-            $stream = fopen($tmp, 'rb');
-            try {
-                if (! $disk->put($path, $stream, [
-                    'visibility' => 'public',
-                    'ContentType' => 'video/mp4',
-                ])) {
-                    throw new RuntimeException('Video kaydedilemedi.');
-                }
-            } finally {
-                if (is_resource($stream)) {
-                    fclose($stream);
-                }
-            }
+            $base = 'ozel-gun-'.$prefix.'-'.$day['date'].'-'.Str::slug($day['type']).'-'.Str::lower(Str::random(6));
 
-            $url = $disk->url($path);
-            if (str_starts_with($url, '/')) {
-                $origin = config('app.url') ?: config('whatsapp.site_url');
-                $url = rtrim($origin, '/').$url;
-            }
-
-            return $url;
+            return [
+                'video' => $this->store($disk, $base.'.mp4', $tmp, 'video/mp4'),
+                'image' => $this->store($disk, $base.'.jpg', $still, 'image/jpeg'),
+            ];
         } finally {
             @unlink($tmp);
+            @unlink($still);
         }
     }
 
+    private function store($disk, string $path, string $file, string $type): string
+    {
+        $stream = fopen($file, 'rb');
+        try {
+            if (! $disk->put($path, $stream, ['visibility' => 'public', 'ContentType' => $type])) {
+                throw new RuntimeException('Dosya kaydedilemedi.');
+            }
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
+        $url = $disk->url($path);
+        if (str_starts_with($url, '/')) {
+            $origin = config('app.url') ?: config('whatsapp.site_url');
+            $url = rtrim($origin, '/').$url;
+        }
+
+        return $url;
+    }
+
+    // Evolution 2.3.7 Durum videolarını alıcılara dağıtmıyor (17.12.2026'da iki kez denendi, 0 görüntüleme);
+    // resim Durum'ları dağıtılıyor. Bu yüzden WhatsApp'ta videonun tebrik karesi resim olarak paylaşılır.
     private function whatsapp(string $url, string $caption): string
     {
         $client = app(EvolutionClient::class);
@@ -185,7 +199,7 @@ class GreetingPublisher
             }
 
             $payload = [
-                'type' => 'video', 'content' => $url, 'caption' => $caption,
+                'type' => 'image', 'content' => $url, 'caption' => $caption,
                 'allContacts' => false, 'statusJidList' => $audience['statusJidList'],
             ];
             $response = $client->request('POST', '/message/sendStatus/'.$client->instancePath(), $payload, timeout: 300);
