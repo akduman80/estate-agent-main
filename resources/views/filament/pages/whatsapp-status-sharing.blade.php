@@ -49,15 +49,20 @@
                         <td class="py-2 pr-4">{{ ($share->created_at ?? $share->shared_at)?->timezone('Europe/Istanbul')->format('d.m.Y H:i') }}</td>
                         <td class="py-2 pr-4">{{ $share->is_test ? 'Deneme' : ($share->slot ?? '-') }}</td>
                         <td class="py-2 pr-4">{{ $share->listing?->title ?? 'Silinmiş ilan' }}</td>
-                        <td class="py-2 pr-4">{{ ['accepted' => 'API yanıtı alındı', 'sending' => 'Sonuç bekleniyor', 'uncertain' => 'Belirsiz', 'failed' => 'Başarısız'][$share->status] ?? ($share->shared_at ? 'Elle kaydedildi' : '—') }}</td>
+                        <td class="py-2 pr-4">{{ ['accepted' => 'WhatsApp kabul etti', 'sending' => 'Gönderiliyor', 'uncertain' => 'Belirsiz', 'failed' => 'Gönderilemedi'][$share->status] ?? ($share->shared_at ? 'Elle kaydedildi' : '—') }}</td>
                         <td class="py-2 pr-4">{{ $metrics['contact_count'] ?? 'Ölçülmedi' }}</td>
                         <td class="py-2 pr-4">{{ $metrics['valid_count'] ?? 'Ölçülmedi' }}</td>
                         <td class="py-2 pr-4">{{ $metrics['target_count'] ?? 'Ölçülmedi' }}</td>
                         <td class="py-2 pr-4">{{ $metrics['delivery_count'] ?? 'Doğrulanamadı' }}</td>
                         <td class="py-2 pr-4">{{ $metrics['view_count'] ?? 'Doğrulanamadı' }}</td>
                         <td class="py-2 pr-4">{{ match ($share->error_code) {
-                            'unreported_status_groups' => 'API ilk grubun kimliğini döndürdü. Diğer grupların sonucu belirsiz.',
+                            'unreported_status_groups' => 'WhatsApp mesaj kimliği döndü (eski kayıt; o zaman sonuç belirsiz sayılıyordu).',
                             'provider_message_error' => 'Evolution mesaj hatası bildirdi.',
+                            'send_connection_error' => 'Gönderim sırasında Evolution bağlantısı koptu; Durum kişilere ulaşmamış olabilir.',
+                            'audience_connection_error' => 'Evolution’a ulaşılamadı; gönderim yapılmadı, sonraki saatte yeniden denenir.',
+                            'no_status_recipients' => 'Rehberde Durum gönderilecek kayıtlı kişi bulunamadı.',
+                            'status_privacy_not_verified' => 'WhatsApp Durum gizliliği doğrulanamadı; gönderim yapılmadı.',
+                            'unverified_evolution_version' => 'Evolution sürümü doğrulanamadı; gönderim yapılmadı.',
                             default => $share->error_code ?? '—',
                         } }}</td>
                     </tr>

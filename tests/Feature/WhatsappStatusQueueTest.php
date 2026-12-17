@@ -2,69 +2,28 @@
 
 namespace Tests\Feature;
 
-use App\Enums\UserRole;
-use App\Filament\Pages\WhatsappStatus;
 use App\Models\Listing;
 use App\Models\User;
 use App\Models\WhatsappStatusShare;
+use App\Services\WhatsappStatusPoster;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class WhatsappStatusQueueTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_slots_select_unique_public_listings_in_publication_order(): void
+    public function test_queue_lists_never_shared_public_listings_newest_first(): void
     {
-        $sample = $this->listing('sample', '2026-12-01');
-        $first = $this->listing('first', '2026-12-02');
-        $unavailable = $this->listing('unavailable', '2026-12-03', false);
-        $second = $this->listing('second', '2026-12-04');
-        $third = $this->listing('third', '2026-12-05');
-        $fourth = $this->listing('fourth', '2026-12-06');
-        $new = $this->listing('new', '2026-12-13');
+        $this->travelTo(CarbonImmutable::parse('2026-12-16 09:00', 'Europe/Istanbul'));
+        $old = $this->listing('old', '2026-12-01');
+        $new = $this->listing('new', '2026-12-10');
+        $this->listing('inactive', '2026-12-12', false);
+        $shared = $this->listing('shared', '2026-12-11');
+        WhatsappStatusShare::create(['listing_id' => $shared->id, 'shared_on' => '2026-12-15', 'status' => 'accepted']);
 
-        $this->travelTo(CarbonImmutable::parse('2026-12-13 08:59', 'Europe/Istanbul'));
-        $this->artisan('whatsapp-status:prepare', ['--record-shared' => $sample->slug])->assertSuccessful();
-        $this->artisan('whatsapp-status:prepare')->assertSuccessful();
-        $this->assertSame(1, WhatsappStatusShare::count());
-
-        $this->travel(1)->minute();
-        $this->artisan('whatsapp-status:prepare')->assertSuccessful();
-        $this->artisan('whatsapp-status:prepare')->assertSuccessful();
-        $this->assertSame([$first->id, $second->id], $this->scheduledListingIds());
-
-        $second->forceFill(['is_active' => false])->saveQuietly();
-        $this->travel(5)->minutes();
-        $this->artisan('whatsapp-status:prepare')->assertSuccessful();
-        $this->assertSame([$first->id, $third->id], $this->scheduledListingIds());
-
-        $this->travelTo(CarbonImmutable::parse('2026-12-13 19:00', 'Europe/Istanbul'));
-        $this->artisan('whatsapp-status:prepare')->assertSuccessful();
-        $this->assertSame([$first->id, $third->id, $fourth->id, $new->id], $this->scheduledListingIds());
-        $this->assertDatabaseMissing('whatsapp_status_shares', ['listing_id' => $unavailable->id]);
-    }
-
-    public function test_supervisor_can_confirm_a_prepared_share_only_once(): void
-    {
-        $this->travelTo(CarbonImmutable::parse('2026-12-13 09:00', 'Europe/Istanbul'));
-        $listing = $this->listing('public', '2026-12-12');
-        $this->artisan('whatsapp-status:prepare')->assertSuccessful();
-        $share = WhatsappStatusShare::where('listing_id', $listing->id)->firstOrFail();
-
-        $this->actingAs(User::factory()->create(['role' => UserRole::SUPERVISOR]));
-        $component = Livewire::test(WhatsappStatus::class)
-            ->assertSee(route('listings.show', $listing->slug))
-            ->call('markShared', $share->id)
-            ->assertDontSee(route('listings.show', $listing->slug));
-
-        $sharedAt = $share->refresh()->shared_at;
-        $this->assertNotNull($sharedAt);
-        $this->travel(5)->minutes();
-        $component->call('markShared', $share->id);
-        $this->assertTrue($share->refresh()->shared_at->equalTo($sharedAt));
+        $this->assertSame([$new->id, $old->id], app(WhatsappStatusPoster::class)->queue(5)->pluck('id')->all());
     }
 
     public function test_automatic_status_queue_uses_unshared_manual_reservations(): void
@@ -75,7 +34,7 @@ class WhatsappStatusQueueTest extends TestCase
         WhatsappStatusShare::create(['listing_id' => $reserved->id, 'scheduled_at' => now()->subDays(2), 'position' => 1]);
         WhatsappStatusShare::create(['listing_id' => $confirmed->id, 'scheduled_at' => now()->subDays(2), 'position' => 2, 'shared_at' => now()->subDays(2)]);
 
-        $this->assertSame([$reserved->id], app(\App\Services\WhatsappStatusPoster::class)->queue(5)->pluck('id')->all());
+        $this->assertSame([$reserved->id], app(WhatsappStatusPoster::class)->queue(5)->pluck('id')->all());
     }
 
     public function test_shared_listings_rotate_oldest_first_only_after_fresh_listings_run_out(): void
@@ -91,7 +50,7 @@ class WhatsappStatusQueueTest extends TestCase
         WhatsappStatusShare::create(['listing_id' => $recent->id, 'shared_on' => '2026-12-18', 'status' => 'accepted']);
         WhatsappStatusShare::create(['listing_id' => $stuck->id, 'shared_on' => '2026-12-10', 'status' => 'sending']);
         WhatsappStatusShare::create(['listing_id' => $manual->id, 'shared_at' => '2026-12-12 10:00:00']);
-        $poster = app(\App\Services\WhatsappStatusPoster::class);
+        $poster = app(WhatsappStatusPoster::class);
 
         $this->assertSame([$manual->id, $older->id, $newer->id], $poster->queue(5)->pluck('id')->all());
 
@@ -102,12 +61,6 @@ class WhatsappStatusQueueTest extends TestCase
         // Hiç paylaşılmamış ilan varken eski ilan yeniden gönderilmez.
         $this->assertFalse($poster->post($older, null, true));
         $this->assertSame('accepted', WhatsappStatusShare::where('listing_id', $older->id)->value('status'));
-    }
-
-    private function scheduledListingIds(): array
-    {
-        return WhatsappStatusShare::whereNotNull('scheduled_at')
-            ->orderBy('scheduled_at')->orderBy('position')->pluck('listing_id')->all();
     }
 
     private function listing(string $slug, string $publishedAt, bool $active = true): Listing

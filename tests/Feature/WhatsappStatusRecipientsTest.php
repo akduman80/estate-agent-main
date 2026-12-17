@@ -165,7 +165,7 @@ class WhatsappStatusRecipientsTest extends TestCase
         ))->once();
     }
 
-    public function test_full_audience_message_id_does_not_confirm_later_groups(): void
+    public function test_full_audience_is_sent_as_one_status_and_provider_errors_stay_uncertain(): void
     {
         config(['whatsapp.url' => 'http://127.0.0.1', 'whatsapp.instance' => 'test', 'whatsapp.key' => 'fake']);
         $this->mock(ListingSocialPreview::class)->shouldReceive('image')->twice()->andReturn(['url' => 'https://zydemlak.com/share.jpg']);
@@ -185,7 +185,7 @@ class WhatsappStatusRecipientsTest extends TestCase
 
         $poster = app(WhatsappStatusPoster::class);
         $first = $this->listing();
-        $this->assertFalse($poster->post($first, null, true));
+        $this->assertTrue($poster->post($first, null, true));
         $this->assertFalse($poster->post($this->listing('ikinci-ilan'), null, true));
         $this->travel(1)->days();
         $this->assertFalse($poster->post($first, null, true));
@@ -193,17 +193,18 @@ class WhatsappStatusRecipientsTest extends TestCase
         $requests = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/message/sendStatus/test'));
         $this->assertSame([$jids, $jids], $requests->map(fn (array $pair) => $pair[0]['statusJidList'])->values()->all());
         $shares = WhatsappStatusShare::orderBy('id')->get();
-        $this->assertSame(['unreported_status_groups', 'provider_message_error'], $shares->pluck('error_code')->all());
+        $this->assertSame(['accepted', 'uncertain'], $shares->pluck('status')->all());
+        $this->assertSame([null, 'provider_message_error'], $shares->pluck('error_code')->all());
         foreach ($shares as $share) {
-            $this->assertSame('uncertain', $share->status);
             $this->assertNull($share->shared_at);
             $this->assertNull($share->metrics()['delivery_count']);
-            $this->assertSame(260, $share->metrics()['target_groups'][$share->targetDigest('3599@s.whatsapp.net')]);
+            $this->assertSame(1, $share->metrics()['target_group_count']);
+            $this->assertSame(1, $share->metrics()['target_groups'][$share->targetDigest('3599@s.whatsapp.net')]);
         }
 
         $this->artisan('whatsapp:status', ['--audit-share' => $shares->first()->id])
             ->expectsQuestion('WhatsApp adresini girin (ülke kodlu numara, telefon JID veya LID)', '+3599')
-            ->expectsOutput('{"share_id":'.$shares->first()->id.',"targeted":true,"group":260}')
+            ->expectsOutput('{"share_id":'.$shares->first()->id.',"targeted":true,"group":1}')
             ->assertSuccessful();
     }
 

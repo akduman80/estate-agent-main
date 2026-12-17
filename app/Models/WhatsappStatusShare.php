@@ -32,8 +32,9 @@ class WhatsappStatusShare extends Model
     {
         try {
             $path = Storage::disk('local')->path($this->metricsPath());
-            File::ensureDirectoryExists(dirname($path));
-            File::replace($path, json_encode($metrics, JSON_THROW_ON_ERROR), 0640);
+            // Zamanlayıcı (dağıtım kullanıcısı) ve panel (www-data) aynı dosyalara yazar: grup yazabilir olmalı.
+            File::ensureDirectoryExists(dirname($path), 02775);
+            File::replace($path, json_encode($metrics, JSON_THROW_ON_ERROR), 0660);
         } catch (\Throwable $exception) {
             Log::warning('WhatsApp listing status metrics could not be saved', [
                 'share_id' => $this->id,

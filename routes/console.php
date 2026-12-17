@@ -57,8 +57,6 @@ Schedule::command('whatsapp:status')
     ->withoutOverlapping(30)
     ->runInBackground();
 
-// Not: elle paylaşım kuyruğu (whatsapp-status:prepare) zamanlanmaz; yeni ilanları ayırıp otomatik paylaşımı boş bırakıyordu.
-
 // Özel gün videoları: Cuma 11:00, bayram/Ramazan 08:00, kandil 17:00, resmî bayram 12:00 (Türkiye saati).
 // Ayarlar: Admin > Sistem > Özel Gün Videoları. Her gün bir kez paylaşılır.
 Schedule::command('greetings:run')

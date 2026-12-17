@@ -144,7 +144,7 @@ class WhatsappStatusPoster
 
         $now = now('Europe/Istanbul');
         $today = $now->toDateString();
-        $share = Cache::lock('whatsapp-status:prepare', 60)->get(function () use ($listing, $slot, $isTest, $now, $today) {
+        $share = Cache::lock('whatsapp-status:claim', 60)->get(function () use ($listing, $slot, $isTest, $now, $today) {
             $share = WhatsappStatusShare::firstOrNew(['listing_id' => $listing->id]);
             $sharedBefore = $share->shared_at !== null || in_array($share->status, ['accepted', 'uncertain'], true);
             $cutoff = $now->copy()->startOfDay()->subDays(self::RESHARE_AFTER_DAYS - 1);
