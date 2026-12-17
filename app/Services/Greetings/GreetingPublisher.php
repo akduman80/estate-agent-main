@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Services\EvolutionClient;
 use App\Services\WhatsappStatusPoster;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -171,26 +172,33 @@ class GreetingPublisher
         if ($client->state() !== 'open') {
             return 'bağlı değil';
         }
-        $audience = app(WhatsappStatusPoster::class)->statusAudience();
-        if ($audience['statusJidList'] === []) {
-            return 'WhatsApp Durum alıcısı bulunamadı';
-        }
-        $payload = ['type' => 'video', 'content' => $url, 'caption' => $caption, 'allContacts' => false] + $audience;
-        $path = '/message/sendStatus/'.$client->instancePath();
-        $response = $client->request('POST', $path, $payload, timeout: 120);
-        if ($response->status() === 400) {
-            $response = $client->request('POST', $path, ['statusMessage' => $payload], timeout: 120);
-        }
 
-        if (! $response->successful()) {
-            return 'hata http_'.$response->status();
-        }
+        // İlan paylaşımlarıyla aynı kilit: iki büyük Durum gönderimi aynı anda Evolution'a yüklenmez.
+        return Cache::lock('whatsapp-status:send', 420)->block(900, function () use ($client, $url, $caption): string {
+            // İlan Durum'larıyla aynı kitle: rehberde kayıtlı tüm kişiler, gizlilik doğrulanmış olmalı.
+            $audience = app(WhatsappStatusPoster::class)->listingStatusAudience();
+            if (! $audience['privacy_verified']) {
+                return 'WhatsApp Durum gizliliği doğrulanamadı';
+            }
+            if ($audience['statusJidList'] === []) {
+                return 'WhatsApp Durum alıcısı bulunamadı';
+            }
 
-        $id = $response->json('key.id');
+            $payload = [
+                'type' => 'video', 'content' => $url, 'caption' => $caption,
+                'allContacts' => false, 'statusJidList' => $audience['statusJidList'],
+            ];
+            $response = $client->request('POST', '/message/sendStatus/'.$client->instancePath(), $payload, timeout: 300);
+            if (! $response->successful()) {
+                return 'hata http_'.$response->status();
+            }
 
-        return is_string($id) && $id !== '' && $response->json('key.remoteJid') === 'status@broadcast'
-            ? 'paylaşıldı'
-            : 'paylaşım doğrulanamadı';
+            $id = $response->json('key.id');
+
+            return is_string($id) && $id !== '' && $response->json('key.remoteJid') === 'status@broadcast'
+                ? 'paylaşıldı ('.count($audience['statusJidList']).' kişi)'
+                : 'paylaşım doğrulanamadı';
+        });
     }
 
     private function instagram(string $url, string $caption): string

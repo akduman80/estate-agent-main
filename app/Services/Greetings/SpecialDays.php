@@ -15,8 +15,10 @@ class SpecialDays
         $date = $day->toDateString();
         $items = [];
 
-        if ($day->isFriday()) {
-            $items[] = $this->make('cuma', $date, 'Cuma', (string) config('special_days.friday_time', '11:00'), $day);
+        // Cuma mesajı bir gün önce, Perşembe akşamı (cuma gecesi) paylaşılır; video ve metin Cuma tarihini taşır.
+        if ($day->isThursday()) {
+            $friday = $day->addDay();
+            $items[] = $this->make('cuma', $friday->toDateString(), 'Cuma', (string) config('special_days.friday_time', '18:00'), $friday);
         }
         foreach ((array) config('special_days.religious', []) as $row) {
             if (($row['date'] ?? null) === $date) {

@@ -7,7 +7,7 @@
  * time: Türkiye saati. Aynı gün aynı kayıt bir kez paylaşılır.
  */
 return [
-    'friday_time' => '11:00',
+    'friday_time' => '18:00', // Perşembe 18:00 (Cuma bir gün önceden)
 
     'religious' => [
         ['date' => '2027-01-04', 'type' => 'kandil', 'name' => 'Miraç Kandili', 'time' => '17:00'],
