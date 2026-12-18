@@ -45,14 +45,16 @@
                     if (d.hub_error) row('Sosyal medya', d.hub_error, 'err');
                     (d.hub?.atlanan || []).forEach((h) => row(h.platform_ad || h.platform, 'Atlandı: ' + h.neden));
                     const rows = {};
-                    (d.hub?.hesaplar || []).forEach((h) => { rows[h.platform] = row(h.platform_ad + ' · ' + h.ad, 'Paylaşılıyor…'); });
+                    (d.hub?.hesaplar || []).forEach((h) => { rows[h.id] = row(h.platform_ad + ' · ' + h.ad, 'Paylaşılıyor…'); });
+                    let ok = d.whatsapp?.ok ? 1 : 0;
                     if (d.hub?.id) {
                         for (let i = 0; i < 60; i++) {
                             await new Promise((res) => setTimeout(res, 4000));
                             const s = await fetch(box.dataset.statusUrl + '/' + d.hub.id, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' }).then((x) => x.json()).catch(() => null);
                             if (!s || !s.sonuclar) continue;
                             s.sonuclar.forEach((x) => {
-                                const li = rows[x.platform]; if (!li || li.dataset.done) return;
+                                const li = rows[x.hesap_id] || Object.values(rows).find((r) => !r.dataset.done && r.firstChild.textContent.startsWith(x.platform_ad)); if (!li || li.dataset.done) return;
+                                if (x.basarili) ok++;
                                 li.dataset.done = '1'; li.className = x.basarili ? 'ok' : 'err';
                                 const span = li.lastChild; span.textContent = x.basarili ? '✓ ' + (x.mesaj || 'Paylaşıldı') : '✗ ' + x.mesaj;
                                 if (x.link) { const l = document.createElement('a'); l.href = x.link; l.target = '_blank'; l.rel = 'noopener'; l.textContent = ' Gör'; span.append(l); }
@@ -60,7 +62,7 @@
                             if (s.bitti) break;
                         }
                     }
-                    btn.textContent = 'Paylaşıldı ✓';
+                    btn.textContent = ok ? 'Paylaşıldı ✓' : 'Paylaşılamadı, tekrar dene';
                 } catch (e) {
                     row('Hata', e.message, 'err');
                     btn.textContent = 'Tüm platformlarda paylaş';
