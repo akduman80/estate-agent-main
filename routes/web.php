@@ -72,6 +72,10 @@ Route::get('/ilanlar', [ListingController::class, 'index'])->name('listings.inde
 Route::get('/ilan/{listing:slug}/paylasim-gorseli/{version}.jpg', \App\Http\Controllers\ListingSocialImageController::class)
     ->where('version', '[a-f0-9]{64}')->name('listings.social-image');
 Route::get('/ilan/{listing:slug}', [ListingController::class, 'show'])->name('listings.show');
+Route::post('/ilan/{listing:slug}/sosyal-medya-paylas', [\App\Http\Controllers\ListingSocialHubController::class, 'share'])
+    ->middleware('auth')->name('listings.social-hub.share');
+Route::get('/sosyal-medya-paylasim/{id}', [\App\Http\Controllers\ListingSocialHubController::class, 'status'])
+    ->middleware('auth')->whereNumber('id')->name('listings.social-hub.status');
 
 Route::get('/login', LoginRedirectController::class)->name('login');
 Route::get('/kayit', [RegistrationController::class, 'create'])->middleware('guest')->name('register');
