@@ -7,6 +7,7 @@ use App\Models\Listing;
 use App\Services\SosyalMedyaHub;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
@@ -24,7 +25,20 @@ class ListingSocialHubController extends Controller
         }
         RateLimiter::hit($key, 60);
 
-        return response()->json($hub->share($listing, $request->boolean('whatsapp', true)));
+        $once = 'sosyal-medya-paylasildi:'.$listing->getKey();
+        if (Cache::has($once) && ! $request->boolean('tekrar')) {
+            return response()->json([
+                'tekrar_sor' => true,
+                'message' => 'Bu ilan '.Cache::get($once).' tarihinde zaten paylaşıldı.',
+            ], 409);
+        }
+
+        $result = $hub->share($listing, $request->boolean('whatsapp', true));
+        if (! empty($result['hub']['id'])) {
+            Cache::forever($once, now()->format('d.m.Y H:i'));
+        }
+
+        return response()->json($result);
     }
 
     public function status(Request $request, int $id, SosyalMedyaHub $hub): JsonResponse

@@ -38,8 +38,13 @@
                 if (!confirm('Bu ilan bağlı tüm sosyal medya hesaplarında paylaşılsın mı?')) return;
                 btn.disabled = true; btn.textContent = 'Paylaşılıyor…'; list.innerHTML = '';
                 try {
-                    const r = await fetch(box.dataset.shareUrl, { method: 'POST', headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }, credentials: 'same-origin' });
-                    const d = await r.json().catch(() => ({}));
+                    const send = (tekrar) => fetch(box.dataset.shareUrl + (tekrar ? '?tekrar=1' : ''), { method: 'POST', headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }, credentials: 'same-origin' });
+                    let r = await send(false);
+                    let d = await r.json().catch(() => ({}));
+                    if (r.status === 409 && d.tekrar_sor) {
+                        if (!confirm(d.message + ' Aynı paylaşım tekrar yapılsın mı?')) { btn.disabled = false; btn.textContent = 'Tüm platformlarda paylaş'; return; }
+                        r = await send(true); d = await r.json().catch(() => ({}));
+                    }
                     if (!r.ok) throw new Error(d.message || 'Paylaşım başlatılamadı.');
                     if (d.whatsapp) row('WhatsApp Durum', d.whatsapp.message, d.whatsapp.ok ? 'ok' : 'err');
                     if (d.hub_error) row('Sosyal medya', d.hub_error, 'err');

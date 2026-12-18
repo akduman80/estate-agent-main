@@ -86,4 +86,17 @@ class ListingSocialHubTest extends TestCase
 
         $this->actingAs($admin)->getJson(route('listings.social-hub.status', 7))->assertOk()->assertJsonPath('bitti', true);
     }
+
+    public function test_second_share_asks_before_repeating(): void
+    {
+        $listing = $this->listing();
+        SosyalMedyaHub::saveSettings('https://sosyal.example.test/', 'sm_testanahtar1234567890');
+        Http::fake(['sosyal.example.test/dis.php?a=paylas' => Http::response(['id' => 8, 'hesaplar' => [], 'atlanan' => []], 202)]);
+        $url = route('listings.social-hub.share', $listing->slug);
+
+        $this->actingAs($admin = $this->admin())->postJson($url, ['whatsapp' => false])->assertOk();
+        $this->actingAs($admin)->postJson($url, ['whatsapp' => false])->assertStatus(409)->assertJsonPath('tekrar_sor', true);
+        $this->actingAs($admin)->postJson($url.'?tekrar=1', ['whatsapp' => false])->assertOk()->assertJsonPath('hub.id', 8);
+        Http::assertSentCount(2);
+    }
 }
