@@ -40,6 +40,15 @@ Schedule::call(function (): void {
         ->eachById(fn (Listing $listing) => $listing->update(['is_active' => false, 'publication_status' => 'expired']));
 })->hourly()->name('expire-eids-listings')->withoutOverlapping();
 
+// Kira artış oranı: TÜİK TÜFE bülteni her ayın 3'ü (veya ilk iş günü) 10:00'da çıkar.
+// Ayın 3-10'u arası 10:10'dan 18:10'a saat başı TÜİK'e bakar; oran kayıtlıysa hiçbir şey değiştirmez.
+Schedule::command('rent:sync-tuik')
+    ->cron('10 10-18 3-10 * *')
+    ->timezone('Europe/Istanbul')
+    ->name('rent-rate-tuik')
+    ->withoutOverlapping(30)
+    ->runInBackground();
+
 // Otomatik haber: Salı ve Cuma 10:00 (Türkiye saati). Kapatmak için Setting auto_news_enabled=false.
 Schedule::command('news:auto')
     ->days([2, 5])
