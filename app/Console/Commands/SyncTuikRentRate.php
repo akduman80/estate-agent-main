@@ -16,6 +16,12 @@ class SyncTuikRentRate extends Command
 
     public function handle(TuikRentRateSync $sync): int
     {
+        if (RentPeriodRate::whereDate('period', now()->startOfMonth()->toDateString())->exists()) {
+            $this->info('Bu ayın kira artış oranı zaten kayıtlı.');
+
+            return self::SUCCESS;
+        }
+
         try {
             $result = $sync->sync();
         } catch (\Throwable $exception) {

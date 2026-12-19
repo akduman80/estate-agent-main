@@ -77,4 +77,16 @@ class TuikRentRateSyncTest extends TestCase
 
         $this->assertSame($before, RentPeriodRate::count());
     }
+
+    public function test_command_skips_tuik_when_month_is_already_saved(): void
+    {
+        Carbon::setTestNow('2026-12-03 10:05:00');
+        RentPeriodRate::query()->delete();
+        RentPeriodRate::create(['period' => '2026-12-01', 'rate' => '31.13', 'source_url' => 'https://veriportali.tuik.gov.tr/tr/press/58299', 'published_on' => '2026-12-03']);
+        Http::fake();
+
+        $this->artisan('rent:sync-tuik')->assertSuccessful();
+
+        Http::assertNothingSent();
+    }
 }
