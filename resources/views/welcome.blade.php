@@ -119,6 +119,16 @@
             </div>
         </main>
 
+        <section class="border-t border-blue-100 bg-slate-100 px-4 py-4 sm:px-6 lg:px-8" aria-labelledby="proje360-link-title">
+            <a href="https://insaat.zydemlak.com/" class="mx-auto flex max-w-7xl items-center gap-4 rounded-2xl border border-blue-100 bg-white p-4 text-blue-950 transition-colors hover:border-blue-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 sm:p-5">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-lg text-orange-700" aria-hidden="true">
+                    <i class="fa-solid fa-house"></i>
+                </span>
+                <span id="proje360-link-title" class="min-w-0 flex-1 text-sm font-bold sm:text-base">ZYD PROJE 360 – İnşa Etmeden Önce Gör!</span>
+                <i class="fa-solid fa-arrow-right shrink-0 text-sm" aria-hidden="true"></i>
+            </a>
+        </section>
+
         {{-- SEO: arama motorları ve ziyaretçiler için kısa tanıtım metni --}}
         <section class="home-seo-intro border-t border-blue-100 bg-slate-100 px-4 py-6 sm:px-6 sm:py-8 lg:px-8" aria-labelledby="home-seo-intro-title">
             @php
