@@ -183,7 +183,8 @@ class WhatsappStatusPoster
             $image = $this->preview->image($listing);
             $audience = $this->listingStatusAudience();
             $recipients = $audience['statusJidList'];
-            unset($audience['statusJidList']);
+            $ownerJid = $audience['owner_jid'] ?? null;
+            unset($audience['statusJidList'], $audience['owner_jid']);
             $metrics = array_replace($metrics, $audience);
             if ($recipients === []) {
                 $share->update(['status' => 'failed', 'error_code' => 'no_status_recipients']);
@@ -201,7 +202,8 @@ class WhatsappStatusPoster
                 'content' => $image['url'],
                 'caption' => ($isTest ? "Deneme paylaşımı\n" : '').$this->caption($listing),
                 'allContacts' => false,
-                'statusJidList' => $recipients,
+                // Kendi numara da listede olmalı; yoksa Durum gönderen telefonda (Durumum) görünmez.
+                'statusJidList' => self::withOwner($recipients, $ownerJid),
             ];
             $path = '/message/sendStatus/'.$this->client->instancePath();
             $metrics['target_count'] = count($recipients);
@@ -305,11 +307,28 @@ class WhatsappStatusPoster
 
         return [
             'statusJidList' => $recipients,
+            'owner_jid' => $owner,
             'contact_count' => count($contacts),
             'valid_count' => count($valid),
             'unconfirmed_contact_count' => count($valid) - count($eligible),
             'privacy_verified' => $privacy->successful() && $privacy->json('status') === 'all',
         ];
+    }
+
+    /**
+     * Durum alıcı listesinin başına hesabın kendi numarasını ekler.
+     * WhatsApp, bağlı cihazdan atılan Durum'u sahibin telefonunda yalnızca kendi numarası listedeyse gösterir.
+     *
+     * @param  list<string>  $recipients
+     * @return list<string>
+     */
+    public static function withOwner(array $recipients, ?string $ownerJid): array
+    {
+        if ($recipients === [] || ! is_string($ownerJid) || $ownerJid === '') {
+            return $recipients;
+        }
+
+        return array_values(array_unique(array_merge([$ownerJid], $recipients)));
     }
 
     /** @return array{statusJidList: list<string>} */

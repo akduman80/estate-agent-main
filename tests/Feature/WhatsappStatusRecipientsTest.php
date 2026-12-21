@@ -144,8 +144,8 @@ class WhatsappStatusRecipientsTest extends TestCase
 
         $requests = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/message/sendStatus/test'));
         $this->assertSame([
-            ['101@s.whatsapp.net', '102@lid'],
-            ['101@s.whatsapp.net', '102@lid', '106@s.whatsapp.net'],
+            ['100@s.whatsapp.net', '101@s.whatsapp.net', '102@lid'],
+            ['100@s.whatsapp.net', '101@s.whatsapp.net', '102@lid', '106@s.whatsapp.net'],
         ], $requests->map(fn (array $pair) => $pair[0]['statusJidList'])->values()->all());
         $firstRequest = $requests->first()[0];
         $this->assertFalse($firstRequest['allContacts']);
@@ -191,7 +191,8 @@ class WhatsappStatusRecipientsTest extends TestCase
         $this->assertFalse($poster->post($first, null, true));
 
         $requests = Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/message/sendStatus/test'));
-        $this->assertSame([$jids, $jids], $requests->map(fn (array $pair) => $pair[0]['statusJidList'])->values()->all());
+        $withOwner = ['100@s.whatsapp.net', ...$jids];
+        $this->assertSame([$withOwner, $withOwner], $requests->map(fn (array $pair) => $pair[0]['statusJidList'])->values()->all());
         $shares = WhatsappStatusShare::orderBy('id')->get();
         $this->assertSame(['accepted', 'uncertain'], $shares->pluck('status')->all());
         $this->assertSame([null, 'provider_message_error'], $shares->pluck('error_code')->all());

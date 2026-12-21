@@ -200,7 +200,8 @@ class GreetingPublisher
 
             $payload = [
                 'type' => 'image', 'content' => $url, 'caption' => $caption,
-                'allContacts' => false, 'statusJidList' => $audience['statusJidList'],
+                'allContacts' => false,
+                'statusJidList' => WhatsappStatusPoster::withOwner($audience['statusJidList'], $audience['owner_jid'] ?? null),
             ];
             $response = $client->request('POST', '/message/sendStatus/'.$client->instancePath(), $payload, timeout: 300);
             if (! $response->successful()) {

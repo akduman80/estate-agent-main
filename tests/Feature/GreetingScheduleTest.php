@@ -62,6 +62,6 @@ class GreetingScheduleTest extends TestCase
         $this->assertStringEndsWith('.jpg', $result['image']);
         $this->assertStringEndsWith('.mp4', $result['video']);
         $this->assertFalse($payload['allContacts']);
-        $this->assertSame($jids, $payload['statusJidList']);
+        $this->assertSame(['100@s.whatsapp.net', ...$jids], $payload['statusJidList']);
     }
 }

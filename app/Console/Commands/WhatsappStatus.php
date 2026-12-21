@@ -41,7 +41,7 @@ class WhatsappStatus extends Command
             try {
                 $audience = $poster->listingStatusAudience();
                 $audience['candidate_count'] = count($audience['statusJidList']);
-                unset($audience['statusJidList']);
+                unset($audience['statusJidList'], $audience['owner_jid']);
                 $this->line(json_encode($audience, JSON_THROW_ON_ERROR));
 
                 return $audience['privacy_verified'] && $audience['candidate_count'] > 0 ? self::SUCCESS : self::FAILURE;
