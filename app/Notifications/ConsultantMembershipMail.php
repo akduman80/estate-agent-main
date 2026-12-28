@@ -2,12 +2,23 @@
 
 namespace App\Notifications;
 
+use App\Services\MailEvents;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /** Danışmanlık talebi ve atama sonuçları için e-posta. Site içi bildirim ayrıca veritabanına yazılır. */
-class ConsultantMembershipMail extends Notification
+class ConsultantMembershipMail extends Notification implements ShouldQueue
 {
+    use Queueable;
+
+    public int $tries = 5;
+
+    public array $backoff = MailEvents::BACKOFF;
+
+    public int $queuedAt;
+
     /**
      * @param  array<int, string>  $lines
      * @param  array{0: string, 1: string}|null  $action  [etiket, adres]
@@ -19,7 +30,15 @@ class ConsultantMembershipMail extends Notification
         public array $lines,
         public ?array $action = null,
         public ?array $secondary = null,
-    ) {}
+    ) {
+        $this->queuedAt = now()->timestamp;
+    }
+
+    /** Uzun süre bekleyip bayatlayan mail gönderilmez. */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return ! MailEvents::skipIfStale($this->queuedAt, static::class, (string) ($notifiable->email ?? ''), $this->subject);
+    }
 
     public function via(object $notifiable): array
     {

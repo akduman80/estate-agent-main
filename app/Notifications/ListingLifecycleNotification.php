@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Listing;
+use App\Services\ListingLifecycleService;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
@@ -24,7 +25,7 @@ class ListingLifecycleNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $graceDays = (int) config('listings.renewal_grace_days');
-        $deletesAt = $this->listing->expired_at?->copy()->addDays($graceDays);
+        $deletesAt = app(ListingLifecycleService::class)->deletesAt($this->listing);
         [$subject, $line] = match ($this->kind) {
             'before_expiry' => ['İlanınızın süresi 3 gün sonra doluyor', 'İlanınızın süresi 3 gün sonra doluyor. Yayında kalması için ilanınızı yenileyin.'],
             'expired' => ["İlanınız yayından kaldırıldı, {$graceDays} gün içinde yenilemezseniz silinecek", "İlanınız yayından kaldırıldı. {$graceDays} gün içinde yenilemezseniz silinecek."],
@@ -52,8 +53,8 @@ class ListingLifecycleNotification extends Notification
     /** E-postadaki tek tık yenileme bağlantısı; yenileme süresi bitene kadar geçerlidir. */
     public static function renewalUrl(Listing $listing): string
     {
-        $validUntil = ($listing->expired_at ?? $listing->expires_at ?? now())->copy()
-            ->addDays((int) config('listings.renewal_grace_days') + 1);
+        $validUntil = app(ListingLifecycleService::class)->deletesAt($listing)?->addDay()
+            ?? ($listing->expires_at ?? now())->copy()->addDays((int) config('listings.renewal_grace_days') + 1);
 
         return URL::temporarySignedRoute('listings.renew.email', $validUntil->max(now()->addDay()), ['listing' => $listing->getKey()]);
     }

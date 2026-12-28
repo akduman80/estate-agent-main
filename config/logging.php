@@ -73,6 +73,16 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Mail gönderim kaydı (Admin > Sistem > Mail Durumu). Mail içeriği yazılmaz.
+        'mail_events' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/mail-gonderim.log'),
+            'level' => 'info',
+            'days' => 90,
+            'permission' => 0664,
+            'formatter' => \Monolog\Formatter\JsonFormatter::class,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

@@ -23,8 +23,7 @@ class ListingLifecycleRenewalTest extends TestCase
         $listing = $this->listing();
         $published = $listing->published_at->toIso8601String();
         $this->artisan('listings:initialize-lifecycle')->assertSuccessful();
-        $this->travel(30)->days();
-        $this->artisan('listings:lifecycle')->assertSuccessful();
+        $this->runLifecycleAfter(27, 3);
         $this->travel(5)->days();
         $this->actingAs($listing->user)->postJson(route('listings.renew', $listing))->assertOk()->assertJsonPath('renew_count', 1);
         $listing->refresh();
@@ -79,9 +78,8 @@ class ListingLifecycleRenewalTest extends TestCase
         $listing = $this->listing();
         $this->postJson(route('listings.renew', $listing))->assertUnauthorized();
         $this->artisan('listings:initialize-lifecycle')->assertSuccessful();
-        $this->travel(30)->days();
-        $this->artisan('listings:lifecycle')->assertSuccessful();
-        $this->travel(10)->days();
+        $this->runLifecycleAfter(27, 3, 8);
+        $this->travel(2)->days();
         $this->actingAs($listing->user)->postJson(route('listings.renew', $listing))->assertUnprocessable();
     }
 
@@ -102,8 +100,7 @@ class ListingLifecycleRenewalTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('portal'));
         Livewire::actingAs($owner)->test(ListListings::class)
             ->assertTableActionVisible('renew', $listing)->assertSee('Kalan süre: 30 gün');
-        $this->travel(30)->days();
-        $this->artisan('listings:lifecycle')->assertSuccessful();
+        $this->runLifecycleAfter(27, 3);
         Livewire::actingAs($owner)->test(ListListings::class)
             ->assertTableActionVisible('renew', $listing)->assertSee('10 gün içinde yenilenmezse silinecek')
             ->callTableAction('renew', $listing);

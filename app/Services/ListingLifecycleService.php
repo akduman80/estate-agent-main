@@ -9,11 +9,20 @@ use App\Models\AgentConsultant;
 use App\Models\Listing;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ListingLifecycleService
 {
+    public const EXPIRY_WARNING_DAYS = 3;
+
+    public const DELETION_WARNING_DAYS = 2;
+
+    public const NOTICES = [
+        'before_expiry' => 'Süre 3 gün sonra doluyor', 'expired' => 'Yayından kalktı', 'before_deletion' => '2 gün sonra silinecek',
+    ];
+
     public function isInitialized(): bool
     {
         return DB::table('listing_lifecycle_state')->where('id', 1)->whereNotNull('activated_at')->exists();
@@ -80,7 +89,7 @@ class ListingLifecycleService
             if (! $this->isInitialized() || ! $this->canRenew($current, $actor)) {
                 throw ValidationException::withMessages(['listing' => 'Bu ilan yenilenebilir durumda değil.']);
             }
-            if ($current->expired_at && $current->expired_at->copy()->addDays(config('listings.renewal_grace_days'))->lte(now())) {
+            if ($this->deletesAt($current)?->lte(now())) {
                 throw ValidationException::withMessages(['listing' => 'İlanın 10 günlük yenileme süresi dolmuş.']);
             }
             $owner = $current->user;
@@ -117,8 +126,78 @@ class ListingLifecycleService
 
     public function graceDays(Listing $listing): int
     {
-        return $listing->expired_at
-            ? max(0, (int) ceil(now()->diffInDays($listing->expired_at->copy()->addDays(config('listings.renewal_grace_days')), false)))
-            : 0;
+        $deletesAt = $this->deletesAt($listing);
+
+        return $deletesAt ? max(0, (int) ceil(now()->diffInDays($deletesAt, false))) : 0;
+    }
+
+    /**
+     * Uyarının GERÇEKTEN gönderildiği an; gitmediyse null. Kayıt yalnız başarılı gönderimden sonra yazılır.
+     * Önceki yayın döneminden kalan kayıt yeni dönem için sayılmaz.
+     */
+    public function noticeSentAt(Listing $listing, string $kind): ?Carbon
+    {
+        $sentAt = DB::table('listing_lifecycle_notices')
+            ->where(['listing_id' => $listing->id, 'cycle' => $listing->renew_count, 'kind' => $kind])->value('sent_at');
+        $periodStart = $kind === 'before_expiry'
+            ? $listing->expires_at?->copy()->subDays((int) config('listings.publication_days'))
+            : $listing->expired_at;
+
+        return $sentAt && $periodStart && Carbon::parse($sentAt)->gte($periodStart) ? Carbon::parse($sentAt) : null;
+    }
+
+    /**
+     * Silinebileceği en erken an: "yayından kalktı" uyarısı gittikten 10 gün, "2 gün sonra silinecek" uyarısı
+     * gittikten 2 gün sonra. Uyarılar gitmedikçe bu tarih ileri kayar.
+     */
+    public function deletesAt(Listing $listing): ?Carbon
+    {
+        if (! $listing->expired_at) {
+            return null;
+        }
+        $graceEnds = ($this->noticeSentAt($listing, 'expired') ?? now())->copy()->addDays((int) config('listings.renewal_grace_days'));
+        $lastWarningEnds = ($this->noticeSentAt($listing, 'before_deletion') ?? now())->copy()->addDays(self::DELETION_WARNING_DAYS);
+
+        return $graceEnds->max($lastWarningEnds);
+    }
+
+    public function mayDelete(Listing $listing): bool
+    {
+        return $listing->publication_status === 'expired' && $listing->expired_at !== null && ! $this->isExempt($listing)
+            && $this->noticeSentAt($listing, 'expired') !== null && $this->noticeSentAt($listing, 'before_deletion') !== null
+            && $this->deletesAt($listing)->lte(now());
+    }
+
+    /** Bitişine 3 gün kalan veya bitişi geçmiş, yayındaki ilanlar. */
+    public function nearingExpiry(): Builder
+    {
+        return $this->eligible(Listing::where('publication_status', 'approved')->where('is_active', true))
+            ->whereNotNull('expires_at')->where('expires_at', '<=', now()->addDays(self::EXPIRY_WARNING_DAYS));
+    }
+
+    /** Sitenin süresi dolduğu için kapatılmış ilanlar (EİDS'in kapattıklarında expired_at boştur). */
+    public function expired(): Builder
+    {
+        return $this->eligible(Listing::where('publication_status', 'expired'))->whereNotNull('expired_at');
+    }
+
+    /** EİDS yetkisi bitmiş ilanı EİDS süre takibi kapatır; sitenin süresi onu yayında tutmaz. */
+    public function eidsEnded(Listing $listing): bool
+    {
+        return ! $listing->eids_exempt && (bool) $listing->eidsVerification?->expires_at?->lte(now());
+    }
+
+    /** Sırası gelmiş ama gitmemiş uyarı türü. */
+    public function missingNotice(Listing $listing): ?string
+    {
+        if ($listing->publication_status === 'approved') {
+            return $listing->expires_at && ! $this->eidsEnded($listing) && ! $this->noticeSentAt($listing, 'before_expiry') ? 'before_expiry' : null;
+        }
+        if (! $sentAt = $this->noticeSentAt($listing, 'expired')) {
+            return 'expired';
+        }
+        $warnFrom = $sentAt->copy()->addDays((int) config('listings.renewal_grace_days') - self::DELETION_WARNING_DAYS);
+
+        return $warnFrom->lte(now()) && ! $this->noticeSentAt($listing, 'before_deletion') ? 'before_deletion' : null;
     }
 }

@@ -64,7 +64,7 @@ class ListingApprovalWorkflowTest extends TestCase
                 'listing_id' => $listing->id,
                 'error_message' => 'Bu taşınmaz için geçerli ilan yetkisi bulunamadı.',
             ]);
-            Mail::assertNothingSent();
+            Mail::assertNothingOutgoing();
         }
     }
 
@@ -98,7 +98,7 @@ class ListingApprovalWorkflowTest extends TestCase
         app(ListingPublicationService::class)->submit($listing->fresh(['eidsVerification']), $owner, true);
         $this->assertSame('pending_approval', $listing->fresh()->publication_status);
         $this->assertFalse($listing->fresh()->is_active);
-        Mail::assertSent(ApprovalRequestedMail::class, fn (ApprovalRequestedMail $mail): bool => $mail->hasTo('info@zydemlak.com.tr'));
+        Mail::assertQueued(ApprovalRequestedMail::class, fn (ApprovalRequestedMail $mail): bool => $mail->hasTo('info@zydemlak.com'));
 
         app(ListingPublicationService::class)->approve($listing->fresh(['eidsVerification']), $admin);
         $listing->refresh();

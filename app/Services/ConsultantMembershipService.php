@@ -369,12 +369,12 @@ class ConsultantMembershipService
             ->actions(array_map(fn (array $a) => NotificationAction::make($a[0])->label($a[1])->url($a[2])->button(), $actions))
             ->sendToDatabase($user);
 
-        $user->notify(new ConsultantMembershipMail(
+        rescue(fn () => $user->notify(new ConsultantMembershipMail(
             kind: Str::slug($title),
             subject: $title,
             lines: [$body],
             action: isset($actions[0]) ? [$actions[0][1], $actions[0][2]] : null,
             secondary: isset($actions[1]) ? [$actions[1][1], $actions[1][2]] : null,
-        ));
+        )));
     }
 }

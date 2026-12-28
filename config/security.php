@@ -11,5 +11,5 @@ return [
         'hourly_limit' => (int) env('EMAIL_OTP_HOURLY_LIMIT', 5),
     ],
 
-    'approval_email' => env('ADMIN_APPROVAL_EMAIL', 'info@zydemlak.com.tr'),
+    'approval_email' => env('ADMIN_APPROVAL_EMAIL', 'info@zydemlak.com'),
 ];

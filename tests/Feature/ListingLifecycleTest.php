@@ -65,7 +65,8 @@ class ListingLifecycleTest extends TestCase
         $listing = $this->listing();
         $this->artisan('listings:initialize-lifecycle')->assertSuccessful();
         $this->assertTrue(Listing::published()->whereKey($listing->id)->exists());
-        $this->travel(30)->days();
+        $this->runLifecycleAfter(27);
+        $this->travel(3)->days();
         $this->assertFalse(Listing::published()->whereKey($listing->id)->exists());
         $this->get(route('listings.show', $listing))->assertNotFound();
         $this->artisan('listings:lifecycle')->assertSuccessful();
@@ -113,9 +114,8 @@ class ListingLifecycleTest extends TestCase
         $listing->images()->create(['image_path' => 'listings/images/test.jpg']);
         $listing->forceFill(['video_path' => 'listings/videos/test.mp4'])->saveQuietly();
         $this->artisan('listings:initialize-lifecycle')->assertSuccessful();
-        $this->travel(30)->days();
-        $this->artisan('listings:lifecycle')->assertSuccessful();
-        $this->travel(9)->days();
+        $this->runLifecycleAfter(27, 3, 8);
+        $this->travel(1)->days();
         $this->artisan('listings:lifecycle')->assertSuccessful();
         $this->assertModelExists($listing);
         $this->travel(1)->days();
@@ -139,7 +139,7 @@ class ListingLifecycleTest extends TestCase
         $this->artisan('listings:initialize-lifecycle')->assertSuccessful();
         $this->travel(31)->days();
         $before = $listing->fresh()->getAttributes();
-        $this->artisan('listings:lifecycle --dry-run')->expectsOutputToContain('EXPIRE #'.$listing->id)->assertSuccessful();
+        $this->artisan('listings:lifecycle --dry-run')->expectsOutputToContain('WARN #'.$listing->id)->assertSuccessful();
         $this->assertSame($before, $listing->fresh()->getAttributes());
         $this->assertDatabaseCount('listing_lifecycle_notices', 0);
         Notification::assertNothingSent();
@@ -155,9 +155,8 @@ class ListingLifecycleTest extends TestCase
         $snapshot = $project->fresh()->getAttributes();
         $eidsExpired = $this->listing(null, ['publication_status' => 'expired', 'is_active' => false]);
         $this->artisan('listings:initialize-lifecycle')->assertSuccessful();
-        $this->travel(30)->days();
-        $this->artisan('listings:lifecycle')->assertSuccessful();
-        $this->travel(10)->days();
+        $this->runLifecycleAfter(27, 3, 8);
+        $this->travel(2)->days();
         $this->artisan('listings:lifecycle')->assertSuccessful();
         $this->assertModelMissing($listing);
         $this->assertModelExists($eidsExpired);
@@ -173,9 +172,8 @@ class ListingLifecycleTest extends TestCase
         $listing->images()->create(['image_path' => 'listings/images/retry.jpg']);
         Storage::disk('public')->put('listings/images/retry.jpg', 'image');
         $this->artisan('listings:initialize-lifecycle')->assertSuccessful();
-        $this->travel(30)->days();
-        $this->artisan('listings:lifecycle')->assertSuccessful();
-        $this->travel(10)->days();
+        $this->runLifecycleAfter(27, 3, 8);
+        $this->travel(2)->days();
         $disk = Storage::disk('public');
         $brokenDisk = \Mockery::mock($disk)->makePartial();
         $brokenDisk->shouldReceive('exists')->with('listings/images/retry.jpg')->once()->andThrow(new \RuntimeException('test storage failure'));

@@ -146,7 +146,7 @@ class MembershipSecurityTest extends TestCase
         $response->assertRedirect(route('login'));
         $this->assertSame(AccountStatus::PENDING_APPROVAL, $user->refresh()->account_status);
         $this->assertNotNull($user->email_verified_at);
-        Mail::assertSent(ApprovalRequestedMail::class, fn (ApprovalRequestedMail $mail): bool => $mail->hasTo('info@zydemlak.com.tr'));
+        Mail::assertQueued(ApprovalRequestedMail::class, fn (ApprovalRequestedMail $mail): bool => $mail->hasTo('info@zydemlak.com'));
     }
 
     public function test_login_otp_is_single_use(): void

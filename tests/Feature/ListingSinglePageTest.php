@@ -212,7 +212,7 @@ class ListingSinglePageTest extends TestCase
         $this->assertFalse($listing->is_active);
         $page->call('submitWorkspace', true)->assertHasNoErrors();
         $this->assertSame(1, Listing::count());
-        Mail::assertSent(ApprovalRequestedMail::class, 1);
+        Mail::assertQueued(ApprovalRequestedMail::class, 1);
     }
 
     public function test_verification_failure_preserves_draft_and_current_form_values(): void
@@ -224,7 +224,7 @@ class ListingSinglePageTest extends TestCase
         Livewire::test(CreateListing::class)->fillForm($this->fields())->call('submitWorkspace', true)->assertHasErrors(['eids'])->assertSet('data.title', 'Tek sayfa test ilanı');
         $this->assertSame('draft', Listing::sole()->publication_status);
         $this->assertFalse(Listing::sole()->is_active);
-        Mail::assertNothingSent();
+        Mail::assertNothingOutgoing();
     }
 
     public function test_all_reference_main_categories_can_be_created_without_a_wizard(): void

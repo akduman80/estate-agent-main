@@ -18,9 +18,8 @@ class ListingLifecycleDeletionService
     {
         return DB::transaction(function () use ($id): bool {
             $listing = Listing::whereKey($id)->lockForUpdate()->first();
-            if (! $listing || app(ListingLifecycleService::class)->isExempt($listing)
-                || $listing->publication_status !== 'expired' || ! $listing->expired_at
-                || $listing->expired_at->copy()->addDays(config('listings.renewal_grace_days'))->gt(now())) {
+            // Süre uyarıları gerçekten gitmemiş ilan silinmez.
+            if (! $listing || ! app(ListingLifecycleService::class)->mayDelete($listing)) {
                 return false;
             }
             $files = [];

@@ -17,8 +17,21 @@ trait InteractsWithListingLifecycle
         config()->set('listings.exempt_owner_ids', []);
         config()->set('listings.exempt_office_ids', []);
         Notification::fake();
+        // Site maili açık sayılır; gerçek bağlantı kurulmaz.
+        config()->set('mail.default', 'smtp');
+        config()->set('mail.mailers.smtp', ['transport' => 'array']);
+        config()->set('logging.channels.mail_events.path', storage_path('framework/testing/mail-'.getmypid().'-'.bin2hex(random_bytes(4)).'.log'));
         $this->travelTo(now()->startOfSecond());
         Setting::updateOrCreate(['key' => 'eids_exempt_listing_types'], ['value' => ['Tapusuz']]);
+    }
+
+    /** Verilen gün kadar ilerler ve her durakta gece görevini çalıştırır. */
+    protected function runLifecycleAfter(int ...$days): void
+    {
+        foreach ($days as $day) {
+            $this->travel($day)->days();
+            $this->artisan('listings:lifecycle')->assertSuccessful();
+        }
     }
 
     protected function owner(): User

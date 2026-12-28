@@ -26,7 +26,7 @@ final class ListingTerm
         // Süre sistemi tarafından kapatılan ilan (EİDS görevinin kapattıklarında expired_at boştur).
         if ($listing->publication_status === 'expired' && $listing->expired_at) {
             return [...$base, 'state' => 'expired', 'days_left' => 0,
-                'deletes_at' => $listing->expired_at->copy()->addDays((int) config('listings.renewal_grace_days')),
+                'deletes_at' => $service->deletesAt($listing),
                 'label' => 'Süresi doldu – yenileme bekliyor', 'tone' => 'danger'];
         }
 
