@@ -31,13 +31,13 @@ class WhatsappNotifications
         ]));
     }
 
-    public function record(string $type, string $id, array $lines): ?WhatsappOutbox
+    public function record(string $type, string $id, array $lines, ?\DateTimeInterface $availableAt = null): ?WhatsappOutbox
     {
         $settings = WhatsappSetting::current();
         if (! $settings->enabled || ! preg_match('/^[1-9][0-9]{9,14}$/D', $settings->number)) return null;
         if (($type==='member' && !$settings->members_enabled) || ($type==='listing' && !$settings->listings_enabled)) return null;
         return WhatsappOutbox::firstOrCreate(['event_type'=>$type, 'event_id'=>$id, 'recipient'=>$settings->number],
-            ['payload'=>['text'=>implode("\n", $lines)], 'available_at'=>now()]);
+            ['payload'=>['text'=>implode("\n", $lines)], 'available_at'=>$availableAt ?? now()]);
     }
 
     private function absolute(string $url): string

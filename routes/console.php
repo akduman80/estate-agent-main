@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Listing;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -33,12 +32,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::call(function (): void {
-    Listing::query()
-        ->where('is_active', true)
-        ->whereHas('eidsVerification', fn ($query) => $query->whereNotNull('expires_at')->where('expires_at', '<=', now()))
-        ->eachById(fn (Listing $listing) => $listing->update(['is_active' => false, 'publication_status' => 'expired']));
-})->hourly()->name('expire-eids-listings')->withoutOverlapping();
+// EİDS yetki süresi: bitmeden EİDS'e yeniden sorar, 7/3/1 gün kala uyarır, bitince ilanı yayından kaldırır (silmez).
+Schedule::command('eids:expiry')->everyTenMinutes()->name('expire-eids-listings')->withoutOverlapping(30)->runInBackground();
 
 // Kira artış oranı: TÜİK TÜFE bülteni her ayın 3'ü (hafta sonu/tatilse ilk iş günü) 10:00'da çıkar.
 // Ayın 3-10'u arası 10:00-11:55 her 5 dakikada, sonra 18:10'a kadar saat başı bakar.

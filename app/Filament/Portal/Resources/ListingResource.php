@@ -76,6 +76,7 @@ class ListingResource extends Resource
                         'pending_approval' => 'Yönetici Onayında',
                         'rejected' => 'Reddedildi',
                         'expired' => 'Süresi doldu',
+                        'eids_expired' => 'EİDS süresi doldu',
                         'unpublished', 'closed' => 'Yayında değil',
                         default => 'Taslak',
                     }),
@@ -142,6 +143,20 @@ class ListingResource extends Resource
                                 Notification::make()->success()->title('İlan 30 gün için yenilendi')->send();
                             } catch (\Illuminate\Validation\ValidationException $error) {
                                 Notification::make()->danger()->title('İlan yenilenemedi')->body(collect($error->errors())->flatten()->implode(' '))->send();
+                            }
+                        }),
+                    Tables\Actions\Action::make('eidsRepublish')
+                        ->label('EİDS\'ten kontrol et ve yayınla')->icon('heroicon-o-shield-check')->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Yetki EİDS\'ten yeniden sorulsun mu?')
+                        ->modalDescription('Yetki yenilenmişse ilan yeniden yayına alınır. Yenilenmemişse ilan kapalı kalır, silinmez.')
+                        ->visible(fn (Listing $record): bool => app(\App\Services\EidsExpiryService::class)->canRepublish($record, auth()->user()))
+                        ->action(function (Listing $record): void {
+                            try {
+                                app(\App\Services\EidsExpiryService::class)->republish($record, auth()->user());
+                                Notification::make()->success()->title('Yetki geçerli, ilan yeniden yayında')->send();
+                            } catch (\Illuminate\Validation\ValidationException $error) {
+                                Notification::make()->danger()->title('İlan yayınlanamadı')->body(collect($error->errors())->flatten()->implode(' '))->send();
                             }
                         }),
                     Tables\Actions\EditAction::make(),

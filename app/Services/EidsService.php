@@ -114,6 +114,60 @@ class EidsService
         return true;
     }
 
+    /**
+     * Yetkinin güncel bitiş tarihini yalnızca sorar; ilanın ve doğrulamanın durumunu DEĞİŞTİRMEZ.
+     * verifyListing() bağlantı hatasında ilanı yayından düşürdüğü için süre takibinde bu kullanılır.
+     *
+     * @return array{state: 'valid'|'rejected'|'unavailable', expires_at: ?Carbon, message: ?string, payload: ?array}
+     */
+    public function queryAuthorization(Listing $listing): array
+    {
+        $attemptedAt = now();
+        $startedAt = microtime(true);
+        $endpoint = $this->verifyUrl();
+        $requestPayload = $this->requestPayload($listing);
+        $result = fn (string $state, ?string $message = null, ?Carbon $expiresAt = null, ?array $payload = null): array => ['state' => $state, 'expires_at' => $expiresAt, 'message' => $message, 'payload' => $payload];
+
+        $userCode = $requestPayload['KullaniciKodu'];
+        if (! $this->isConfigured() || blank($listing->eids_document_no) || blank($userCode) || $userCode === '00000000-0000-0000-0000-000000000000') {
+            $message = 'EİDS sorgusu yapılamadı: ayar, Taşınmaz ID veya kullanıcı kodu eksik.';
+            $this->logRequest($listing, $endpoint, $requestPayload, 'pending', $message, null, $startedAt, $attemptedAt);
+
+            return $result('unavailable', $message);
+        }
+
+        try {
+            $response = Http::withBasicAuth($this->settings->username(), $this->settings->password())
+                ->acceptJson()->asJson()->timeout($this->settings->timeout())->post($endpoint, $requestPayload);
+        } catch (Throwable $exception) {
+            $this->logRequest($listing, $endpoint, $requestPayload, 'pending', $exception->getMessage(), null, $startedAt, $attemptedAt);
+
+            return $result('unavailable', 'EİDS servisine ulaşılamadı.');
+        }
+
+        $payload = is_array($response->json()) ? $response->json() : [];
+        $statusCode = (int) data_get($payload, 'statusCode', $response->status());
+
+        if ($response->successful() && $statusCode === 200 && filled(data_get($payload, 'data'))) {
+            $this->logRequest($listing, $endpoint, $requestPayload, 'verified', null, $response, $startedAt, $attemptedAt);
+
+            return $result('valid', null, $this->authorizationEndsAt((array) data_get($payload, 'data')), $payload);
+        }
+
+        // Yalnız EİDS'in açık ret cevabı (400) "yetki yok" sayılır; diğerleri geçici arızadır.
+        $rejected = $response->status() === 400 || ($response->successful() && $statusCode === 400);
+        $message = implode(' ', $this->errorsFromPayload($payload, 'EİDS sorgusu başarısız oldu (HTTP '.$response->status().').'));
+        $this->logRequest($listing, $endpoint, $requestPayload, $rejected ? 'rejected' : 'pending', $message, $response, $startedAt, $attemptedAt);
+
+        return $result($rejected ? 'rejected' : 'unavailable', $message, null, $payload);
+    }
+
+    /** EİDS tarihi Türkiye saatiyle ve "ilanSuresi" adıyla gönderir (eski belgelerde "IlanSuresi"). */
+    public function authorizationEndsAt(array $data): ?Carbon
+    {
+        return $this->parseDate(data_get($data, 'ilanSuresi') ?? data_get($data, 'IlanSuresi'));
+    }
+
     private function isConfigured(): bool
     {
         return filled($this->settings->companyCode())
@@ -242,7 +296,7 @@ class EidsService
 
     private function markAsVerified(Listing $listing, array $data, array $payload): void
     {
-        $expiresAt = $this->parseDate(data_get($data, 'IlanSuresi'));
+        $expiresAt = $this->authorizationEndsAt($data);
         $listing->forceFill([
             'eids_status' => 'verified',
             'is_active' => ($listing->publication_status ?? 'approved') === 'approved' && (! $expiresAt || $expiresAt->isFuture()),
@@ -306,7 +360,7 @@ class EidsService
         }
 
         try {
-            return Carbon::parse($value);
+            return Carbon::parse($value, 'Europe/Istanbul')->utc();
         } catch (Throwable) {
             return null;
         }

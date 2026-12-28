@@ -61,6 +61,7 @@ class RecentListings extends BaseWidget
                         'pending_approval' => 'Onayda',
                         'rejected' => 'Düzeltme Gerekli',
                         'unpublished', 'closed', 'expired' => 'Yayında değil',
+                        'eids_expired' => 'EİDS süresi doldu',
                         'term_expired' => 'Süresi doldu – yenileme bekliyor',
                         'archived' => 'Silindi (arşivde)',
                         default => 'Taslak',
@@ -68,7 +69,7 @@ class RecentListings extends BaseWidget
                     ->color(fn (string $state): string => match ($state) {
                         'approved' => 'success',
                         'pending_approval' => 'warning',
-                        'rejected' => 'danger',
+                        'rejected', 'eids_expired' => 'danger',
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('visitor_count')

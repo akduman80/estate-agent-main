@@ -41,12 +41,14 @@ class ListingPublicationService
             throw ValidationException::withMessages($errors);
         }
         // EİDS kontrolü yayınlama anında yapılır; kullanıcı ayrıca bir sekmeden sorgu başlatmaz.
-        if (! $listing->eids_exempt && $listing->eids_status !== 'verified' && ! $this->eidsService->verifyListing($listing)) {
+        // Süresi dolmuş eski yetki de yeniden sorulur; EİDS'te uzatılmışsa ilan takılı kalmaz.
+        $needsVerification = $listing->eids_status !== 'verified' || (bool) $listing->eidsVerification?->expires_at?->isPast();
+        if (! $listing->eids_exempt && $needsVerification && ! $this->eidsService->verifyListing($listing)) {
             $listing->refresh()->load('eidsVerification');
             $listing->forceFill(['publication_status' => 'draft', 'is_active' => false])->saveQuietly();
             $errors['eids'] = $listing->eidsVerification?->error_message ?: 'İlanın EİDS taşınmaz/yetki doğrulaması tamamlanmamış.';
         }
-        if (! $listing->eids_exempt && $listing->eidsVerification?->expires_at?->isPast()) {
+        if (! $listing->eids_exempt && $listing->load('eidsVerification')->eidsVerification?->expires_at?->isPast()) {
             $listing->forceFill(['publication_status' => 'draft', 'is_active' => false])->saveQuietly();
             $errors['eids'] = 'EİDS ilan yetkisinin süresi dolmuş.';
         }

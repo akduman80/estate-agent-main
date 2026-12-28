@@ -16,6 +16,8 @@ class ListingEidsVerification extends Model
         'response',
         'verified_at',
         'expires_at',
+        'expiry_checked_at',
+        'expiry_check_result',
         'city',
         'district',
         'neighborhood',
@@ -29,6 +31,7 @@ class ListingEidsVerification extends Model
             'response' => 'array',
             'verified_at' => 'datetime',
             'expires_at' => 'datetime',
+            'expiry_checked_at' => 'datetime',
         ];
     }
 

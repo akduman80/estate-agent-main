@@ -3,6 +3,7 @@ namespace App\Console\Commands;
 
 use App\Models\{WhatsappOutbox, WhatsappSetting};
 use App\Services\EvolutionClient;
+use App\Services\EidsExpiryService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Client\ConnectionException;
@@ -23,7 +24,10 @@ class WhatsappWork extends Command
         if ($state!=='open') return self::SUCCESS;
         for ($i=0; $i<min(100,max(1,(int)$this->option('limit'))); $i++) {
             $job=DB::transaction(function () {
-                $row=WhatsappOutbox::whereIn('status',['pending','retry'])->where('available_at','<=',now())->orderBy('id')->lockForUpdate()->first();
+                // EİDS süre uyarıları yalnız izinli saatlerde ve aralıklı gider; diğer bildirimler etkilenmez.
+                $row=WhatsappOutbox::whereIn('status',['pending','retry'])->where('available_at','<=',now())
+                    ->when(!EidsExpiryService::whatsappOpen(), fn ($q) => $q->where('event_type','!=',EidsExpiryService::WHATSAPP_EVENT))
+                    ->orderBy('id')->lockForUpdate()->first();
                 if ($row) $row->update(['status'=>'sending','claimed_at'=>now(),'attempts'=>$row->attempts+1]);
                 return $row;
             });
