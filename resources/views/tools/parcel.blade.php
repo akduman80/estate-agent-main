@@ -1,7 +1,7 @@
 <x-layouts.modern title="Arsa ve Parsel Sorgula | ZYDEMLAK">
     <main class="mx-auto w-full max-w-3xl bg-slate-50 px-4 py-8 text-slate-800">
         <h1 class="text-2xl font-bold text-blue-950">Arsa ve Parsel Sorgula</h1>
-        <p class="my-4">Bilgilerinizi hazırlayıp resmî TKGM sitesinde sorgulayabilirsiniz. Bilgiler resmî siteye otomatik aktarılmaz.</p>
+        <p class="my-4">Bilgilerinizi hazırlayıp resmî TKGM sitesinde sorgulayabilirsiniz. Bilgiler resmî siteye otomatik aktarılmaz. TKGM sorgulama için e-Devlet girişi ister.</p>
         <form data-parcel-form data-location-selects class="grid gap-4 sm:grid-cols-2">
             <label>İl<select name="city" data-city-select data-districts-url="{{ route('locations.districts') }}" data-neighborhoods-url="{{ route('locations.neighborhoods') }}" class="block w-full rounded-xl border p-3"><option value="">İl seçin</option>@foreach(\App\Services\TurkeyAddressService::getCities() as $key => $city)<option value="{{ $key }}">{{ $city }}</option>@endforeach</select></label>
             <label>İlçe<select name="district" data-district-select disabled class="block w-full rounded-xl border p-3"><option value="">Önce il seçin</option></select></label>

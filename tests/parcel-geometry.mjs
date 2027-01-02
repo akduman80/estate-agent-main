@@ -35,7 +35,7 @@ assert.equal(g.frontage(parcel,[]).length,0);
 console.log('PASS: road frontage parallel edge detection and missing road data');
 const inset=g.setback(parcel,0,2,[5,3,5]);
 assert.ok(inset && g.area(inset)<g.area(parcel));
-const theoretical=(context.turf.length(g.edges(parcel)[0],{units:'meters'})-6)*(context.turf.length(g.edges(parcel)[1],{units:'meters'})-10);
+const theoretical=(g.length(g.edges(parcel)[0])-6)*(g.length(g.edges(parcel)[1])-10);
 assert.ok(Math.abs(g.area(inset)-theoretical)<2);
 assert.equal(g.setback(parcel,0,2,[500,500,500]),null);
 assert.throws(()=>g.setback(parcel,0,0,[5,3,5]),/Farklı/);

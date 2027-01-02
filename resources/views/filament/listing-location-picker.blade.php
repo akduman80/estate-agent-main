@@ -38,6 +38,6 @@
     destroy() { this.api?.destroy(); this.api = null; },
 }">
     @include('partials.projects-map-explorer', ['mapPicker' => true, 'mapProjects' => $mapProjects ?? \App\Services\SharedMapRecords::records()])
-    <p class="mt-2 text-sm">Haritadan, adresten veya ada/parsel aramasından konum seçin. Koordinatlar ilan formuna aktarılır. Konumun seçtiğiniz il ve ilçeyle eşleştiğini kontrol edin.</p>
+    <p class="mt-2 text-sm">Haritadan, adresten veya mahalle listesinden konum seçin. Koordinatlar ilan formuna aktarılır. Konumun seçtiğiniz il ve ilçeyle eşleştiğini kontrol edin.</p>
     <p x-text="error" role="alert" class="mt-2 text-sm text-danger-600"></p>
 </div>

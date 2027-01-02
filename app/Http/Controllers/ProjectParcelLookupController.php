@@ -27,6 +27,10 @@ class ProjectParcelLookupController extends Controller
 
         abort_unless(is_finite($lat) && is_finite($lon), 422);
 
+        if (! config('parcel_tools.provider_enabled')) {
+            return response()->json(['found' => false, 'message' => 'Otomatik parsel sorgusu kapalı. Resmî Parsel Sorgu sayfasını kullanın.', 'parcel' => null, 'geometry' => null]);
+        }
+
         $path = filled($coordinates['neighborhood_id'] ?? null)
             ? rawurlencode($coordinates['neighborhood_id']).'/'.$coordinates['block'].'/'.$coordinates['parcel']
             : rawurlencode((string) $lat).'/'.rawurlencode((string) $lon).'/';

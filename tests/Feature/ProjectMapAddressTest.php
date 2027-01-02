@@ -8,6 +8,12 @@ use Tests\TestCase;
 
 class ProjectMapAddressTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['parcel_tools.provider_enabled' => true]);
+    }
+
     public function test_it_returns_real_street_and_door_records_and_uses_line_distance(): void
     {
         $this->fakeMaks();

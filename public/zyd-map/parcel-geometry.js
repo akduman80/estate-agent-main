@@ -2,8 +2,20 @@
 (() => {
     'use strict';
     const t = globalThis.turf;
-    const area = f => t.area(f);
-    const perimeter = f => { let n = 0; t.segmentEach(f, s => { n += t.length(s, { units: 'meters' }); }); return n; };
+    // Turf küre modeli kullanır; enleme göre uzunlukta %0,3'e varan fark oluşur. Sonuçlar WGS84/GRS80 elipsoidine indirgenir.
+    const A = 6378137, E2 = 0.00669438002290, R = 6371008.8;
+    const radii = lat => { const w = 1 - E2 * Math.sin(lat * Math.PI / 180) ** 2; return { M: A * (1 - E2) / w ** 1.5, N: A / Math.sqrt(w) }; };
+    const midLat = f => { const b = t.bbox(f); return (b[1] + b[3]) / 2; };
+    const area = f => { const { M, N } = radii(midLat(f)); return t.area(f) * M * N / (R * R); };
+    const distance = (a, b) => {
+        const [p, q] = [a, b].map(t.getCoord), lat = (p[1] + q[1]) / 2, rad = Math.PI / 180, { M, N } = radii(lat);
+        const metres = Math.hypot((q[1] - p[1]) * rad * M, (q[0] - p[0]) * rad * N * Math.cos(lat * rad));
+        return metres > 50000 ? t.distance(p, q, { units: 'meters' }) : metres;
+    };
+    const length = f => { let n = 0; t.segmentEach(f, s => { n += distance(...s.geometry.coordinates); }); return n; };
+    const perimeter = length;
+    // 1 gerçek metrenin Web Mercator'daki karşılığı (ölçülü bölme için).
+    const mercatorScale = lat => { const { M, N } = radii(lat); return A / (Math.sqrt(M * N) * Math.cos(lat * Math.PI / 180)); };
     const polygon = geometry => {
         const f = t.feature(geometry);
         if (!['Polygon', 'MultiPolygon'].includes(geometry?.type) || !Number.isFinite(area(f)) || area(f) < 0.1 || t.kinks(f).features.length) throw new Error('Parsel geometrisi bu işlem için uygun değil.');
@@ -35,7 +47,7 @@
         if (Math.abs(parts.reduce((sum, p) => sum + area(p), 0) - area(f)) > Math.max(0.05, area(f) * 0.00001)) throw new Error('Alan kontrolü başarısız. Farklı bir çizgi seçin.');
         const points = t.lineIntersect(f, line).features;
         let cutLength = 0;
-        if (points.length === 2) cutLength = t.distance(points[0], points[1], { units: 'meters' });
+        if (points.length === 2) cutLength = distance(points[0], points[1]);
         return { parts, endpoints, cutLength };
     };
     const edges = f => {
@@ -119,6 +131,7 @@
         if(parts.some((p,i)=>Math.abs(area(p)-targets[i])>1)) throw new Error('±1 m² doğruluğu sağlanamadı.');
         return {parts,lines,remainder};
     };
+    const measure = length;
     const partFrontage = (part, reference, indexes) => {
         if (!indexes.length) return null;
         const segments=edges(t.toMercator(part));
@@ -133,7 +146,7 @@
             }
             intervals.sort((a,b)=>a[0]-b[0]);let length=0,end=0;
             for(const [lo,hi] of intervals){length+=Math.max(0,hi-Math.max(lo,end));end=Math.max(end,hi);}
-            return sum+length/len*t.length(edge,{units:'meters'});
+            return sum+length/len*measure(edge);
         },0);
     };
     const frontage = (f, roads) => edges(f).map((edge,index) => {
@@ -150,7 +163,7 @@
                 return Math.min(angle,180-angle)<=30;
             })) matching++;
         }
-        return {index,length:matching/steps*length};
+        return {index,length:matching/steps*measure(edge)};
     }).filter(row=>row.length>0.5);
     const setback = (f, front, rear, distances) => {
         const boundary=edges(f);
@@ -194,5 +207,5 @@
         if(paths.length)return t.multiLineString(paths);
         return null;
     };
-    globalThis.ZydParcelGeometry = { polygon, area, perimeter, cut, edges, automatic, equal, mixed, partFrontage, frontage, setback, capacity, distanceToParcel, osmFeature };
+    globalThis.ZydParcelGeometry = { polygon, area, perimeter, length, distance, mercatorScale, cut, edges, automatic, equal, mixed, partFrontage, frontage, setback, capacity, distanceToParcel, osmFeature };
 })();

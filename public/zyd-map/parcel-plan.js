@@ -2,7 +2,7 @@
     'use strict';
     window.ZydParcelPlan=(map,panel)=>{
         const L=window.L,t=window.turf,admin=!!document.getElementById('parcel-plan-manager');
-        const box=document.createElement('div');box.innerHTML='<h4>İmar planı</h4><label><input data-plan-visible type="checkbox" checked> İmar görselini göster</label><output data-plan-status>veri yok</output><p>Bilgi amaçlıdır, resmi imar durumu belediyeden teyit edilmelidir</p>'+(admin?'<label>Döndür (°)<input data-plan-angle type="range" min="-180" max="180" value="0"></label><label>Boyut (%)<input data-plan-scale type="range" min="10" max="400" value="100"></label><label>Saydamlık<input data-plan-opacity type="range" min="0" max="1" step="0.05" value="0.5"></label><p>Görseli aşağıdaki yönetici yükleme alanından ekleyin. Merkez: taşı · döndür tutamacı: çevir · boyut tutamacı: büyüt/küçült.</p>':'');panel.append(box);
+        const box=document.createElement('div');box.innerHTML='<h4>İmar planı</h4><label><input data-plan-visible type="checkbox" checked> İmar görselini göster</label><output data-plan-status>veri yok</output><p>Bilgi amaçlıdır, resmi imar durumu belediyeden teyit edilmelidir</p>'+(admin?'<label>Döndür (°)<input data-plan-angle type="range" min="-180" max="180" value="0"></label><label>Boyut (%)<input data-plan-scale type="range" min="10" max="400" value="100"></label><label>Saydamlık<input data-plan-opacity type="range" min="0" max="1" step="0.05" value="0.5"></label><p>Görseli aşağıdaki yönetici yükleme alanından ekleyin. Merkez: taşı · döndür tutamacı: çevir · boyut tutamacı: büyüt/küçült.</p>':'');box.hidden=!admin;panel.append(box);
         let feature=null,identity=null,parcelKey='',generation=0,placement=null,imageUrl='',overlay=null,base=null,editing=false;
         const markers=L.layerGroup().addTo(map),status=box.querySelector('[data-plan-status]');
         if(admin){const edit=document.createElement('button');edit.type='button';edit.textContent='Yerleşimi düzenle';edit.onclick=()=>{if(placement){editing=true;base=derive();redraw();}};box.append(edit);}
@@ -43,9 +43,9 @@
         box.querySelector('[data-plan-visible]').addEventListener('change',redraw);
         if(admin)for(const input of box.querySelectorAll('input[type=range]')){input.addEventListener('input',sliders);input.addEventListener('change',notify);}
         async function load(){
-            const version=++generation;placement=null;imageUrl='';redraw();if(!identity){status.textContent='veri yok — il, ilçe, mahalle, ada ve parsel gerekli';return;}
+            const version=++generation;placement=null;imageUrl='';if(!admin)box.hidden=true;redraw();if(!identity){status.textContent='veri yok — il, ilçe, mahalle, ada ve parsel gerekli';return;}
             try{const response=await fetch('/projeler?'+new URLSearchParams({parcel_tools_plan:'1',...identity}),{signal:AbortSignal.timeout(10000),headers:{Accept:'application/json'}});if(!response.ok)throw new Error();const data=await response.json();if(version!==generation)return;parcelKey=data.parcel_key;
-                if(data.available){placement=data.placement;imageUrl=data.image_url;base=derive();if(admin){box.querySelector('[data-plan-opacity]').value=placement.opacity;box.querySelector('[data-plan-angle]').value=0;box.querySelector('[data-plan-scale]').value=100;}redraw();status.textContent='Kayıtlı imar planı gösteriliyor.';}else status.textContent='veri yok';
+                if(data.available){box.hidden=false;placement=data.placement;imageUrl=data.image_url;base=derive();if(admin){box.querySelector('[data-plan-opacity]').value=placement.opacity;box.querySelector('[data-plan-angle]').value=0;box.querySelector('[data-plan-scale]').value=100;}redraw();status.textContent='Kayıtlı imar planı gösteriliyor.';}else status.textContent='veri yok';
                 if(admin)window.Livewire?.dispatch('parcel-plan-selected',{identity});
             }catch{if(version===generation)status.textContent='veri yok';}
         }
@@ -59,7 +59,7 @@
         if(admin){window.addEventListener('parcel-plan-preview',preview);window.addEventListener('parcel-plan-saved',saved);}
         return {
             setParcel(source,meta){feature=source;identity=Object.fromEntries(['city','district','neighborhood','block','parcel'].map(k=>[k,String(meta[k]||'')]));if(Object.values(identity).some(v=>!v))identity=null;editing=admin;load();},
-            reset(){generation++;feature=null;identity=null;parcelKey='';placement=null;imageUrl='';redraw();status.textContent='veri yok';},
+            reset(){generation++;feature=null;identity=null;parcelKey='';placement=null;imageUrl='';if(!admin)box.hidden=true;redraw();status.textContent='veri yok';},
             summary(){return placement?'Yönetici tarafından yerleştirilmiş imar planı. Bilgi amaçlıdır, resmi imar durumu belediyeden teyit edilmelidir':'veri yok';},
             destroy(){generation++;overlay?.remove();markers.remove();box.remove();window.removeEventListener('parcel-plan-preview',preview);window.removeEventListener('parcel-plan-saved',saved);},
         };

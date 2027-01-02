@@ -1,14 +1,15 @@
 (() => {
     'use strict';
-    window.ZydParcelTools = (map, root, { onStart = () => {} } = {}) => {
+    window.ZydParcelTools = (map, root, { onStart = () => {}, onMissing = () => {} } = {}) => {
         if (root.id !== 'projects-map-explorer' || !window.turf || !window.ZydParcelGeometry) return null;
         const L = window.L, g = window.ZydParcelGeometry, t = window.turf;
         const button = document.createElement('button');
-        button.type = 'button'; button.textContent = 'Parsel Araçları'; button.hidden = true; button.setAttribute('aria-expanded', 'false');
-        root.querySelector('.project-explorer__toolbar').append(button);
+        button.type = 'button'; button.textContent = 'Alan Bölme Taslağı'; button.dataset.splitToggle = ''; button.setAttribute('aria-expanded', 'false');
+        (root.querySelector('[data-split-slot]') || root.querySelector('.project-explorer__toolbar')).append(button);
         const panel = document.createElement('section');
-        panel.className = 'parcel-tools'; panel.hidden = true; panel.setAttribute('aria-label', 'Parsel Araçları');
-        panel.innerHTML = `<div class="parcel-tools__heading"><h3>Parsel Araçları</h3><button type="button" data-pt="close">Kapat</button></div>
+        panel.className = 'parcel-tools'; panel.hidden = true; panel.setAttribute('aria-label', 'Alan Bölme Taslağı');
+        panel.innerHTML = `<div class="parcel-tools__heading"><h3>Alan Bölme Taslağı</h3><button type="button" data-pt="close">Kapat</button></div>
+            <p class="parcel-tools__notice" data-pt="basis"></p>
             <div class="parcel-tools__split">
                 <div class="parcel-tools__seg" role="group" aria-label="Bölme yöntemi"><button type="button" data-pt-mode="equal" aria-pressed="true">Eşit parça</button><button type="button" data-pt-mode="area" aria-pressed="false">m² ile</button><button type="button" data-pt-mode="size" aria-pressed="false">En × Boy</button></div>
                 <div class="parcel-tools__row" data-pt-show="equal">
@@ -33,7 +34,7 @@
             <button type="button" class="parcel-tools__link" data-pt="split">Çizgiyi haritada kendim çizeceğim</button>
             <div data-pt="main"></div>
             <details class="parcel-tools__advanced"><summary>Gelişmiş araçlar</summary><div data-pt="extensions"></div></details>
-            <p class="parcel-tools__notice">Değerler bilgi amaçlıdır, resmi ölçüm yerine geçmez.</p>`;
+            <p class="parcel-tools__notice">Bölme sonucu taslaktır; resmî ifraz işlemi, aplikasyon veya kadastro ölçümü değildir.</p>`;
         root.querySelector('.project-explorer__body').append(panel);
         // Panel açıkken masaüstünde arama panelinin yerini alır; telefonda haritanın altında durur.
         new MutationObserver(() => { root.classList.toggle('project-explorer--parcel-tools', !panel.hidden); map.invalidateSize(); }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
@@ -59,7 +60,7 @@
         extensions.push(() => {
             const amount = Number(price.value);
             valuePanel.querySelector('[data-values]').textContent = price.value !== '' && Number.isFinite(amount) && amount >= 0 && amount <= 1e12
-                ? [['Parselin tamamı', source], ...parts.map((p, i) => [partName(i), p])].map(([name, p]) => `${name}: ${(g.area(p) * amount).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 })}`).join('\n') : 'Tahmini değer: veri yok';
+                ? [['Alanın tamamı', source], ...parts.map((p, i) => [partName(i), p])].map(([name, p]) => `${name}: ${(g.area(p) * amount).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 })}`).join('\n') : '';
         });
         price.addEventListener('input', renderValues);
         function renderValues() { extensions.forEach(fn => fn()); }
@@ -81,7 +82,7 @@
         const edgeChoice = autoPanel.querySelector('[data-edge]');
         const populateEdges = () => {
             const previous = edgeChoice.value; edgeChoice.replaceChildren();
-            if (source) g.edges(source).forEach((edge,i) => { const option = document.createElement('option'); option.value=i; option.textContent=`Kenar ${i+1} (${format(t.length(edge,{units:'meters'}))} m)`; edgeChoice.append(option); });
+            if (source) g.edges(source).forEach((edge,i) => { const option = document.createElement('option'); option.value=i; option.textContent=`Kenar ${i+1} (${format(g.length(edge))} m)`; edgeChoice.append(option); });
             const start=autoPanel.querySelector('[data-start-edge]');const old=start.value;start.replaceChildren(...[...edgeChoice.options].map(o=>o.cloneNode(true)));if([...start.options].some(o=>o.value===old))start.value=old;
             if ([...edgeChoice.options].some(o=>o.value===previous)) edgeChoice.value=previous;
             populateSizeEdges();
@@ -120,7 +121,7 @@
         function populateSizeEdges() {
             sizeEdge.replaceChildren(...[...edgeChoice.options].map(o=>o.cloneNode(true)));
             if (!source) return;
-            const lengths = g.edges(source).map(edge=>t.length(edge,{units:'meters'}));
+            const lengths = g.edges(source).map(edge=>g.length(edge));
             sizeEdge.value = String(lengths.indexOf(Math.max(...lengths)));
             sizeEdgeLayer.clearLayers();
         }
@@ -148,8 +149,8 @@
         const gridSplit = (f, width, depth, direction, edgeIndex, fromEnd, partial, axis = null) => {
             if (![width, depth].every(n => Number.isFinite(n) && n >= 0.5 && n <= 10000)) throw new Error('En ve boy 0,5 ile 10.000 m arasında olmalı.');
             const projected = t.toMercator(f);
-            // Mercator ölçek düzeltmesi: toMercator 6378137 m, turf alan/uzunluk hesabı 6371008,8 m yarıçap kullanır.
-            const k = (6378137 / 6371008.8) / Math.cos(t.centroid(f).geometry.coordinates[1] * Math.PI / 180);
+            // Mercator ölçek düzeltmesi: girilen metre, parselin enleminde Web Mercator birimine çevrilir.
+            const k = g.mercatorScale(t.centroid(f).geometry.coordinates[1]);
             let u = direction === 'ew' ? [0, 1] : [1, 0], n = [-u[1], u[0]], n0 = null;
             if (direction === 'edge') {
                 const chosen = g.edges(f)[edgeIndex];
@@ -196,7 +197,7 @@
         sizeField('apply').addEventListener('click', () => {
             onStart(); picking = false; edgeMode = false; renderFrontage(); handles.clearLayers();
             try {
-                if (!source) throw new Error('Önce haritadan bir parsel seçin.');
+                if (!source) throw new Error('Önce bir alan çizin veya dosya yükleyin.');
                 const [w, h] = sizeDims(), partial = sizeField('partial').checked;
                 const result = gridSplit(source, w, h, sizeField('direction').value, Number(sizeEdge.value), sizeField('start').value === '1', partial);
                 remainderPart = false; roadParts = []; parts = result.parts; lines = [];
@@ -209,7 +210,7 @@
         });
         let edgeMode = false, frontEdges = new Set(), autoFrontage = null;
         const edgeLayer = L.layerGroup().addTo(map);
-        const roadPanel = section('Yol cephesi', `<div class="parcel-tools__actions"><button type="button" data-roads>OSM yollarını bul</button><button type="button" data-manual-road>Kenar seç / yol cephesi işaretle</button><button type="button" data-road-clear>İşaretleri temizle</button></div><output data-frontage>veri yok</output><p>OSM tespiti yol eksenine 12 m yakınlık ve yön uyumuna dayanır; yaklaşık değerdir. Eksik yol verisinde kenarı elle işaretleyin. Numaralı kenara dokunarak seçimi açıp kapatın.</p>`);
+        const roadPanel = section('Yol cephesi', `<div class="parcel-tools__actions"><button type="button" data-roads>OSM yollarını bul</button><button type="button" data-manual-road>Kenar seç / yol cephesi işaretle</button><button type="button" data-road-clear>İşaretleri temizle</button></div><output data-frontage>Henüz işaretlenmedi.</output><p>OSM tespiti yol eksenine 12 m yakınlık ve yön uyumuna dayanır; yaklaşık değerdir. Eksik yol verisinde kenarı elle işaretleyin. Numaralı kenara dokunarak seçimi açıp kapatın.</p>`);
         const frontageOutput = roadPanel.querySelector('[data-frontage]');
         const renderFrontage = () => {
             edgeLayer.clearLayers();
@@ -223,8 +224,8 @@
                     mark.on('click',()=>toggleFront(i));
                 }
             }
-            const rows=[...frontEdges].map(i=>({index:i,length:autoFrontage?.find(r=>r.index===i)?.length ?? t.length(edges[i],{units:'meters'})}));
-            frontageOutput.textContent=rows.length ? rows.map(r=>`Kenar ${r.index+1}: ${format(r.length)} m`).join('\n')+`\nToplam yol cephesi: ${format(rows.reduce((n,r)=>n+r.length,0))} m (${autoFrontage?'OSM yaklaşık':'elle işaretlendi'})` : 'veri yok';
+            const rows=[...frontEdges].map(i=>({index:i,length:autoFrontage?.find(r=>r.index===i)?.length ?? g.length(edges[i])}));
+            frontageOutput.textContent=rows.length ? rows.map(r=>`Kenar ${r.index+1}: ${format(r.length)} m`).join('\n')+`\nToplam yol cephesi: ${format(rows.reduce((n,r)=>n+r.length,0))} m (${autoFrontage?'OSM yaklaşık':'elle işaretlendi'})` : 'Henüz işaretlenmedi.';
         };
         const toggleFront = i => { autoFrontage=null; if(frontEdges.has(i)) frontEdges.delete(i); else frontEdges.add(i); renderFrontage(); render(); };
         const overpass = async (kind,bounds) => {
@@ -247,16 +248,16 @@
             }catch(e){if(snapshot===key)frontageOutput.textContent=e.message;}
             finally{event.target.disabled=false;}
         });
-        let buildable=null, zoningText='veri yok';
+        let buildable=null, zoningText='Mesafeleri girip hesaplayın.';
         const zoningLayer=L.layerGroup().addTo(map);
-        const zoningPanel=section('İmar çekme mesafeleri',`<label>Ön bahçe (m)<input data-front-distance type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label><label>Yan bahçe (m)<input data-side-distance type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label><label>Arka bahçe (m)<input data-rear-distance type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label><label>Ön kenar<select data-front-edge></select></label><label>Arka kenar<select data-rear-edge></select></label><label>TAKS<input data-taks type="number" min="0" max="1" step="0.01" inputmode="decimal"></label><label>KAKS<input data-kaks type="number" min="0" max="20" step="0.01" inputmode="decimal"></label><button type="button" data-zoning>Yapılaşabilir alanı hesapla</button><output data-zoning-result>veri yok</output><p>Ön ve arka kenarı, otomatik bölmedeki kenar numaralarına göre seçin. Resmî imar durumu sorgulanmaz; girilen mesafelerin geometrik taslağı gösterilir. TAKS/KAKS brüt parsel alanına uygulanır; taban alanı çekmelerle sınırlanır.</p>`);
+        const zoningPanel=section('İmar çekme mesafeleri',`<label>Ön bahçe (m)<input data-front-distance type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label><label>Yan bahçe (m)<input data-side-distance type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label><label>Arka bahçe (m)<input data-rear-distance type="number" min="0" max="1000" step="0.1" inputmode="decimal"></label><label>Ön kenar<select data-front-edge></select></label><label>Arka kenar<select data-rear-edge></select></label><label>TAKS<input data-taks type="number" min="0" max="1" step="0.01" inputmode="decimal"></label><label>KAKS<input data-kaks type="number" min="0" max="20" step="0.01" inputmode="decimal"></label><button type="button" data-zoning>Yapılaşabilir alanı hesapla</button><output data-zoning-result>Mesafeleri girip hesaplayın.</output><p>Ön ve arka kenarı, otomatik bölmedeki kenar numaralarına göre seçin. Resmî imar durumu sorgulanmaz; girilen mesafelerin geometrik taslağı gösterilir. TAKS/KAKS brüt parsel alanına uygulanır; taban alanı çekmelerle sınırlanır.</p>`);
         const populateZoningEdges=()=>{
             for(const name of ['front','rear']){
                 const select=zoningPanel.querySelector(`[data-${name}-edge]`);select.replaceChildren(new Option('Kenar seçin',''));
                 g.edges(source).forEach((edge,i)=>select.append(new Option(`Kenar ${i+1}`,String(i))));
             }
         };
-        const invalidateZoning=()=>{buildable=null;zoningLayer.clearLayers();zoningText='veri yok — hesaplamayı yenileyin';zoningPanel.querySelector('[data-zoning-result]').textContent=zoningText;};
+        const invalidateZoning=()=>{buildable=null;zoningLayer.clearLayers();zoningText='Mesafeleri girip hesaplayın.';zoningPanel.querySelector('[data-zoning-result]').textContent=zoningText;};
         zoningPanel.addEventListener('input',invalidateZoning);
         zoningPanel.addEventListener('change',invalidateZoning);
         zoningPanel.querySelector('[data-zoning]').addEventListener('click',()=>{
@@ -293,7 +294,7 @@
         const capacityPanel=section('İmar (TAKS / KAKS)','<label>TAKS<input data-quick-taks type="number" min="0" max="1" step="0.01" inputmode="decimal" placeholder="0,30"></label><label>KAKS<input data-quick-kaks type="number" min="0" max="20" step="0.01" inputmode="decimal" placeholder="1,50"></label><output data-quick-capacity>TAKS ve KAKS girin.</output><p>Brüt parsel alanına göre yaklaşık hesaptır. Bahçe çekme mesafeleri için Gelişmiş araçlar › İmar çekme mesafeleri bölümünü kullanın.</p>','main');
         const quickTaks=capacityPanel.querySelector('[data-quick-taks]'),quickKaks=capacityPanel.querySelector('[data-quick-kaks]'),quickCapacity=capacityPanel.querySelector('[data-quick-capacity]');
         const updateCapacity=()=>{
-            if(!source){quickCapacity.textContent='Önce haritadan bir parsel seçin.';return;}
+            if(!source){quickCapacity.textContent='Önce bir alan çizin veya dosya yükleyin.';return;}
             const taks=quickTaks.value,kaks=quickKaks.value;
             if(taks===''&&kaks===''){quickCapacity.textContent='TAKS ve KAKS girin.';return;}
             const total=g.area(source),lines=[];
@@ -309,8 +310,8 @@
         zoningPanel.querySelector('[data-taks]').addEventListener('input',event=>{quickTaks.value=event.target.value;updateCapacity();});
         zoningPanel.querySelector('[data-kaks]').addEventListener('input',event=>{quickKaks.value=event.target.value;updateCapacity();});
         extensions.push(updateCapacity);
-        let elevationText='veri yok';
-        const elevationPanel=section('Eğim ve yükseklik','<button type="button" data-elevation>Rakım ve eğimi hesapla</button><output data-elevation-result>veri yok</output><p>NASA/NGA SRTM GL1 · USGS / OpenTopography · 30 m · EGM96. Yaklaşık örnekleme; küçük parsellerde ayrıntılı arazi ölçümü değildir.</p>');
+        let elevationText='';
+        const elevationPanel=section('Eğim ve yükseklik','<button type="button" data-elevation>Rakım ve eğimi hesapla</button><output data-elevation-result>Henüz hesaplanmadı.</output><p>NASA/NGA SRTM GL1 · USGS / OpenTopography · 30 m · EGM96. Yaklaşık örnekleme; küçük parsellerde ayrıntılı arazi ölçümü değildir.</p>');
         const loadElevation=async()=>{
             const snapshot=key;const button=elevationPanel.querySelector('button');button.disabled=true;elevationPanel.querySelector('output').textContent='Hesaplanıyor…';
             try{const response=await fetch('/projeler?'+new URLSearchParams({parcel_tools_elevation:'1',geometry:JSON.stringify(source.geometry)}),{signal:AbortSignal.timeout(15000),headers:{Accept:'application/json'}});if(!response.ok)throw new Error();const data=await response.json();if(snapshot!==key)return;
@@ -318,7 +319,7 @@
             }catch{if(snapshot===key)elevationText='veri yok';}finally{if(snapshot===key){elevationPanel.querySelector('output').textContent=elevationText;button.disabled=false;}}
         };
         elevationPanel.querySelector('button').addEventListener('click',loadElevation);
-        const nearbyPanel=section('Yakın yerlere mesafe', '<button type="button" data-nearby>Yakın yerleri bul</button><output data-nearby-results>veri yok</output><p>Parsel sınırına kuş uçuşu mesafeler. OSM kayıtları içinde, parsel çevresinde en az 5 km arama yapılır; daha uzaktaki veya OSM’de kayıtlı olmayan yerler için veri yok gösterilir.</p>');
+        const nearbyPanel=section('Yakın yerlere mesafe', '<button type="button" data-nearby>Yakın yerleri bul</button><output data-nearby-results>Henüz aranmadı.</output><p>Parsel sınırına kuş uçuşu mesafeler. OSM kayıtları içinde, parsel çevresinde en az 5 km arama yapılır; daha uzaktaki veya OSM’de kayıtlı olmayan yerler için veri yok gösterilir.</p>');
         const nearbyOutput=nearbyPanel.querySelector('[data-nearby-results]');
         nearbyPanel.querySelector('[data-nearby]').addEventListener('click',async event=>{
             const snapshot=key;event.target.disabled=true;nearbyOutput.textContent='OSM çevre verileri sorgulanıyor…';
@@ -352,7 +353,7 @@
                 const logo=new Image();logo.crossOrigin='anonymous';
                 await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=()=>reject(new Error('Logo yüklenemedi. PDF oluşturulmadı.'));logo.src=brand.dataset.logo;});
                 const scale=Math.min(230/logo.naturalWidth,95/logo.naturalHeight);ctx.drawImage(logo,55,35,logo.naturalWidth*scale,logo.naturalHeight*scale);
-                ctx.fillStyle='#0f172a';ctx.font='bold 32px Arial';ctx.fillText('Ziyade Emlak · Parsel Raporu',330,70);
+                ctx.fillStyle='#0f172a';ctx.font='bold 32px Arial';ctx.fillText('Ziyade Emlak · Alan Bölme Taslağı',330,70);
                 ctx.font='21px Arial';ctx.fillText(`zydemlak.com · ${brand.dataset.phone}`,330,107);
                 ctx.font='20px Arial';ctx.fillText(new Date().toLocaleString('tr-TR'),55,160);
                 const geometry=t.toMercator(source),box=t.bbox(geometry);
@@ -377,18 +378,20 @@
                 ctx.restore();ctx.fillStyle='#0f172a';ctx.font='bold 23px Arial';ctx.fillText('Kuzey ↑',1060,230);
                 ctx.font='19px Arial';ctx.fillText('Şematik çizim · P1, P2… · yol cephesi kırmızı · yapı alanı taralı',55,695);
                 const content=[
-                    ...['city','district','neighborhood','block','parcel'].map((field,i)=>`${['İl','İlçe','Mahalle','Ada','Parsel'][i]}: ${metadata[field]||'veri yok'}`),
+                    `Sınır kaynağı: ${metadata.source||'Kullanıcı çizimi – yaklaşık ölçüm'}`,
+                    ...['city','district','neighborhood'].map((field,i)=>metadata[field]?`${['İl','İlçe','Mahalle'][i]}: ${metadata[field]}`:''),
+                    ...(metadata.declared?[metadata.declaredLabel+':',...['block','parcel','deedArea','quality'].map((field,i)=>metadata[field]?`${['Ada','Parsel','Tapuda yazan alan (m²)','Nitelik'][i]}: ${metadata[field]}`:'')]:[]),
                     `Konum: ${metadata.latitude?.toFixed(6)||'veri yok'}, ${metadata.longitude?.toFixed(6)||'veri yok'}`,
-                    ...[...q('results').children].filter(n=>n.dataset.parcelResult==='Parselin tamamı').map(n=>n.textContent),
-                    `m² fiyatı: ${price.value!==''?format(Number(price.value))+' TL':'veri yok'}`,
+                    ...[...q('results').children].filter(n=>n.dataset.parcelResult==='Alanın tamamı').map(n=>n.textContent),
+                    price.value!==''?`m² fiyatı: ${format(Number(price.value))} TL`:'',
                     valuePanel.querySelector('[data-values]').textContent.split('\n')[0],
                     priceStatus.textContent,
-                    'Yol cephesi: '+frontageOutput.textContent,
-                    'İmar hesabı: '+zoningPanel.querySelector('[data-zoning-result]').textContent,
-                    elevationText,
-                    'Yakın yerler: '+nearbyOutput.textContent,
-                    'İmar planı katmanı: '+(plan?.summary()||'veri yok'),
-                    'OSM tespitleri yaklaşık, çevre araması en az 5 km; yol eksenine 12 m yakınlık esas alınır.',
+                    frontEdges.size?'Yol cephesi: '+frontageOutput.textContent:'',
+                    buildable?'İmar hesabı (girilen değerlerle): '+zoningText:'',
+                    elevationText==='veri yok'?'':elevationText,
+                    /\d m/.test(nearbyOutput.textContent)?'Yakın yerler: '+nearbyOutput.textContent:'',
+                    plan&&plan.summary()!=='veri yok'?'İmar planı katmanı: '+plan.summary():'',
+                    autoFrontage||/\d m/.test(nearbyOutput.textContent)?'OSM tespitleri yaklaşık, çevre araması en az 5 km; yol eksenine 12 m yakınlık esas alınır.':'',
                 ].filter(Boolean).flatMap(s=>s.split('\n'));
                 let font=22,wrapped=[];
                 const wrap=()=>{
@@ -399,7 +402,7 @@
                 const half=Math.ceil(wrapped.length/2),lineHeight=Math.min(font+7,850/half);
                 ctx.fillStyle='#0f172a';wrapped.forEach((text,i)=>ctx.fillText(text,55+(i>=half?575:0),735+(i%half)*lineHeight));
                 ctx.fillStyle='#475569';ctx.font='20px Arial';ctx.fillText('Değerler bilgi amaçlıdır, resmi ölçüm yerine geçmez',55,1660);
-                ctx.font='17px Arial';ctx.fillText('Geometri: Turf.js · Parsel: mevcut TKGM sorgusu · Çevre ve yollar: © OpenStreetMap katkıcıları',55,1695);
+                ctx.font='17px Arial';ctx.fillText('Hesap: Turf.js, WGS84 · Sınır resmî kadastro verisi değildir · Çevre ve yollar: © OpenStreetMap katkıcıları',55,1695);
                 const drawLegalFooter = pen => {
                     pen.fillStyle='#475569';pen.font='17px Arial';
                     pen.fillText('Bu rapor yalnızca bilgilendirme amaçlıdır; resmi belge yerine geçmez ve tapu, kadastro,',55,1720);
@@ -421,9 +424,10 @@
             finally{event.target.disabled=false;}
         });
         const render = () => {
+            root.classList.toggle('project-explorer--split', parts.length > 0);
             q('results').replaceChildren();
             if (!source) return;
-            const rows = [['Parselin tamamı', source], ...parts.map((p, i) => [partName(i), p])];
+            const rows = [['Alanın tamamı', source], ...parts.map((p, i) => [partName(i), p])];
             for (const [label, f] of rows) {
                 const row = document.createElement('p'); row.textContent = `${label}: ${format(g.area(f))} m² · çevre ${format(g.perimeter(f))} m`;
                 if(f!==source){const frontage=g.partFrontage(f,source,[...frontEdges]);if(frontage!==null)row.textContent+=' · yol cephesi '+format(frontage)+' m';const dot=document.createElement('span');dot.className='parcel-tools__dot';dot.style.background=colors[parts.indexOf(f)];row.prepend(dot);}
@@ -457,7 +461,7 @@
             lines.forEach(line => L.polyline(line.endpoints.map(p => [p[1], p[0]]), { interactive: false, color: '#111827', dashArray: '8 5', weight: 3 }).addTo(shapes));
             render();
         };
-        const clear = () => { invalidateZoning(); picking = false; edgeMode=false; frontEdges.clear(); autoFrontage=null; edgeLayer.clearLayers(); frontageOutput.textContent='veri yok'; points = []; remainderPart=false; remainderSet=new Set(); parts = []; lines = []; roadParts = []; roadWidth = 0; shapes.clearLayers(); handles.clearLayers(); sizeEdgeLayer.clearLayers(); sizeField('summary').textContent=''; render(); message('Parsel eski haline getirildi.'); };
+        const clear = () => { invalidateZoning(); picking = false; edgeMode=false; frontEdges.clear(); autoFrontage=null; edgeLayer.clearLayers(); frontageOutput.textContent='Henüz işaretlenmedi.'; points = []; remainderPart=false; remainderSet=new Set(); parts = []; lines = []; roadParts = []; roadWidth = 0; shapes.clearLayers(); handles.clearLayers(); sizeEdgeLayer.clearLayers(); sizeField('summary').textContent=''; render(); message('Bölme temizlendi.'); };
         const applyManual = () => {
             try {
                 const result = g.cut(source, points); remainderPart=false; remainderSet=new Set(); parts = result.parts; lines = [result]; draw(); message('A yeşil, B turuncu. Uçları sürükleyerek çizgiyi değiştirebilirsiniz.');
@@ -468,7 +472,7 @@
             const marker = L.marker([coordinate[1], coordinate[0]], { draggable: true, autoPan: true, title: `Bölme ucu ${index + 1}`, alt: `Bölme ucu ${index + 1}`, icon: L.divIcon({ className: 'parcel-tools__handle', html: `${index + 1}`, iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(handles);
             marker.on('drag', () => { const p = marker.getLatLng(); points[index] = [p.lng, p.lat]; applyManual(); });
         };
-        button.addEventListener('click', () => { panel.hidden = !panel.hidden; button.setAttribute('aria-expanded', String(!panel.hidden)); map.invalidateSize(); if(!panel.hidden)focusParcel(); });
+        button.addEventListener('click', () => { if (!source) { onMissing(); return; } onStart(); panel.hidden = !panel.hidden; if (!panel.hidden && !elevationText) loadElevation(); button.setAttribute('aria-expanded', String(!panel.hidden)); map.invalidateSize(); if(!panel.hidden)focusParcel(); });
         q('close').addEventListener('click', () => { panel.hidden = true; picking = false; edgeMode=false; renderFrontage(); button.setAttribute('aria-expanded', 'false'); map.invalidateSize(); });
         // Sade bölme (Aralık 2026): Eşit parça (şerit / kare / üçgen), m² ile, En × Boy; isteğe bağlı yol (ortadan / kenardan).
         const snapshot = () => ({ parts, lines, roadParts, roadWidth, remainderPart, remainderSet: new Set(remainderSet) });
@@ -494,16 +498,15 @@
         q('count-down').addEventListener('click', () => stepCount(-1));
         q('count-up').addEventListener('click', () => stepCount(1));
 
-        const EARTH = 6378137 / 6371008.8;
         const toM = p => t.toMercator(t.point(p)).geometry.coordinates;
         const toW = p => t.toWgs84(t.point(p)).geometry.coordinates;
         const dot2 = (p, v) => p[0] * v[0] + p[1] * v[1];
-        const scaleAt = f => EARTH / Math.cos(t.centroid(f).geometry.coordinates[1] * Math.PI / 180);
+        const scaleAt = f => g.mercatorScale(t.centroid(f).geometry.coordinates[1]);
         const extent = (f, v) => { const values = []; t.coordEach(t.toMercator(f), p => values.push(dot2(p, v))); return Math.max(...values) - Math.min(...values); };
         const firstWorking = attempts => { let last = null; for (const attempt of attempts) { try { return attempt(); } catch (e) { last = e; } } throw last || new Error('Bu parsel bu şekilde bölünemedi.'); };
         // Cephe: yol cephesi olarak işaretli en uzun kenar; yoksa parselin en uzun kenarı. n parselin içine bakar.
         const frontAxis = f => {
-            const list = g.edges(f), lengths = list.map(e => t.length(e, { units: 'meters' }));
+            const list = g.edges(f), lengths = list.map(e => g.length(e));
             const marked = [...frontEdges].filter(i => list[i]).sort((a, b) => lengths[b] - lengths[a]);
             const index = marked.length ? marked[0] : lengths.indexOf(Math.max(...lengths));
             const [a, b] = list[index].geometry.coordinates.map(toM), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -580,7 +583,7 @@
             try { out = pieces.map(pts => t.polygon([[center, ...clean(pts), center]])); } catch { throw refuse(); }
             const inside = x => { for (let k = 1; k < 20; k++) { if (!t.booleanPointInPolygon([center[0] + (x[0] - center[0]) * k / 20, center[1] + (x[1] - center[1]) * k / 20], f)) return false; } return true; };
             if (out.some(p => t.kinks(p).features.length || Math.abs(g.area(p) - step) > 1) || !spokes.every(inside)) throw refuse();
-            return { parts: out, lines: spokes.map(x => ({ endpoints: [center, x], cutLength: t.distance(center, x, { units: 'meters' }) })) };
+            return { parts: out, lines: spokes.map(x => ({ endpoints: [center, x], cutLength: g.distance(center, x) })) };
         };
         const areaStrips = (f, value, axis) => {
             const total = g.area(f), count = Math.floor((total + 0.005) / value), rest = total - count * value;
@@ -625,7 +628,7 @@
         const applySplit = () => {
             onStart(); picking = false; edgeMode = false; renderFrontage(); handles.clearLayers();
             try {
-                if (!source) throw new Error('Önce haritadan bir parsel seçin.');
+                if (!source) throw new Error('Önce bir alan çizin veya dosya yükleyin.');
                 const total = g.area(source), axis = frontAxis(source);
                 const count = Number(q('count').value), each = Number(q('area').value), width = Number(q('width').value), depth = Number(q('depth').value), roadW = Number(q('road-width').value);
                 if (splitMode === 'equal' && (!Number.isInteger(count) || count < 2 || count > 50)) throw new Error('Parça sayısı 2 ile 50 arasında tam sayı olmalı.');
@@ -672,16 +675,25 @@
         new MutationObserver(() => { if (pdfStatus.textContent) message(pdfStatus.textContent); }).observe(pdfStatus, { childList: true, characterData: true, subtree: true });
         q('pdf').addEventListener('click', () => { if (!pdfButton.disabled) pdfButton.click(); });
         root.querySelector('[data-measure-toggle]')?.addEventListener('click', () => { picking = false; edgeMode=false; renderFrontage(); });
+        let planTimer = null;
+        const closePanel = () => { if (!panel.hidden) q('close').click(); };
         const api = {
+            close: closePanel,
             setParcel(geometry, meta) {
                 const next = JSON.stringify(geometry);
+                const identity = data => ['city', 'district', 'neighborhood', 'block', 'parcel'].map(field => data[field] || '').join('|');
+                const renamed = identity(metadata) !== identity(meta);
                 metadata = { ...meta };
-                if (next === key) return;
-                clear(); history = []; q('undo').disabled = true; elevationText='veri yok';elevationPanel.querySelector('output').textContent=elevationText; nearbyOutput.textContent='veri yok'; priceStatus.textContent=''; price.value=''; key = next;
-                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); updateSizeInfo(); valuePanel.querySelector('[data-price-category]').value=/tarla/i.test(metadata.quality||'')?'Tarla':'Arsa'; render(); loadElevation(); plan?.setParcel(source,metadata); }
-                catch { source = null; button.hidden = true; panel.hidden = true; }
+                q('basis').textContent = metadata.source || '';
+                if (next === key) {
+                    if (renamed && source) { clearTimeout(planTimer); planTimer = setTimeout(() => { if (source) plan?.setParcel(source, metadata); }, 700); }
+                    return;
+                }
+                clear(); history = []; q('undo').disabled = true; elevationText='';elevationPanel.querySelector('output').textContent='Henüz hesaplanmadı.'; nearbyOutput.textContent='Henüz aranmadı.'; priceStatus.textContent=''; price.value=''; key = next;
+                try { source = g.polygon(geometry); button.hidden = false; populateEdges(); populateZoningEdges(); updateSizeInfo(); valuePanel.querySelector('[data-price-category]').value=/tarla/i.test(metadata.quality||'')?'Tarla':'Arsa'; render(); if (!panel.hidden) loadElevation(); plan?.setParcel(source,metadata); message("Bölme şeklini seçip Böl'e basın."); }
+                catch { source = null; closePanel(); }
             },
-            reset() { plan?.reset(); source = null; metadata = {}; key = ''; clear(); panel.hidden = true; button.hidden = true; },
+            reset() { clearTimeout(planTimer); plan?.reset(); closePanel(); source = null; metadata = {}; key = ''; history = []; q('undo').disabled = true; clear(); },
             pick(latlng) {
                 if (edgeMode && source) {
                     const point=t.point([latlng.lng,latlng.lat]);

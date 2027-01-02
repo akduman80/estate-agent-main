@@ -20,6 +20,9 @@ class ProjectMapAddressController extends Controller
         $lat = (float) $data['lat'];
         $lon = (float) $data['lon'];
         abort_unless(is_finite($lat) && is_finite($lon), 422);
+        if (! config('parcel_tools.provider_enabled')) {
+            return response()->json(['street' => null, 'candidates' => [], 'streets' => [], 'partial' => false, 'source' => null]);
+        }
         try {
             $key = 'project-map-address:v1:'.sprintf('%.7f:%.7f', $lat, $lon);
             $result = Cache::get($key);

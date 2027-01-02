@@ -39,6 +39,7 @@ class ProjectMapToolsTest extends TestCase
 
     public function test_identifier_search_uses_the_selected_neighborhood_and_original_geometry(): void
     {
+        config(['parcel_tools.provider_enabled' => true]);
         Http::fake(['cbsapi.tkgm.gov.tr/*' => Http::response([
             'properties' => ['adaNo' => '12', 'parselNo' => '3', 'ilAd' => 'Osmaniye'],
             'geometry' => ['type' => 'Polygon', 'coordinates' => [[[36, 37], [36.01, 37], [36.01, 37.01], [36, 37]]]],
@@ -94,9 +95,32 @@ class ProjectMapToolsTest extends TestCase
     {
         $this->get('/projeler?city=Osmaniye')->assertOk()->assertSee('Projeler Haritası')
             ->assertSee('data-layer="ilan"', false)->assertSee('data-layer="proje"', false)
-            ->assertSee('Konumu Paylaş')->assertSee('Konuma Git')
+            ->assertSee('Konumu Paylaş')->assertSee('Yol tarifi al')
             ->assertDontSee('İlana Aktar')->assertDontSee('Projeye Aktar')
             ->assertSee('projects-explorer.js')->assertSee('Proje konum filtreleri')->assertDontSee('ZYDEMLAK Ultra Pro');
+    }
+
+    public function test_projects_map_works_without_the_closed_cadastre_service(): void
+    {
+        Http::fake();
+        $this->get('/projeler')->assertOk()
+            ->assertSee('href="https://parselsorgu.tkgm.gov.tr/"', false)->assertSee('Resmî Parsel Sorgu')
+            ->assertSee('data-area-start', false)->assertSee('data-file-open', false)->assertSee('area-tools.js')
+            ->assertSee('resmî kadastro verisi değildir')
+            ->assertDontSee('data-parcel-url', false)->assertDontSee('data-address-url', false)
+            ->assertDontSee('data-boundary', false)->assertDontSee('Ada/Parselle Git')->assertDontSee('Bulunamadı');
+        $this->getJson(route('projects.parcel.lookup', ['lat' => 37.074, 'lon' => 36.246]))->assertOk()
+            ->assertJsonPath('found', false)->assertJsonPath('geometry', null);
+        $this->getJson(route('projects.map.address', ['lat' => 37.074, 'lon' => 36.246]))->assertOk()
+            ->assertJsonPath('candidates', [])->assertJsonPath('street', null);
+        Http::assertNothingSent();
+    }
+
+    public function test_an_authorized_provider_can_be_enabled_again(): void
+    {
+        config(['parcel_tools.provider_enabled' => true]);
+        $this->get('/projeler')->assertOk()->assertSee('data-parcel-url', false)->assertSee('data-address-url', false)
+            ->assertSee('data-boundary', false)->assertSee('Parseli Bul');
     }
 
     private function location(): array

@@ -8,6 +8,12 @@ use Tests\TestCase;
 
 class ProjectParcelLookupTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['parcel_tools.provider_enabled' => true]);
+    }
+
     public function test_it_requests_the_fixed_tkgm_endpoint_and_returns_only_mapped_fields_and_geometry(): void
     {
         Http::fake([

@@ -46,6 +46,7 @@
         }
         return Number.isFinite(total) && total > 0 ? total : null;
     };
+    const metresBetween = (a, b) => window.ZydParcelGeometry ? window.ZydParcelGeometry.distance([a.lng, a.lat], [b.lng, b.lat]) : a.distanceTo(b);
     const formatMeasurement = (value, digits = 2) => value.toLocaleString('tr-TR', { maximumFractionDigits: digits });
 
     const attachMeasurement = (map, root, L) => {
@@ -96,7 +97,7 @@
                 if (points.length === 1) status.textContent = 'Bitiş noktasını seçin';
                 else {
                     L.polyline(points, { interactive: false, color: '#075fc5', weight: 4 }).addTo(layer);
-                    const metres = points[0].distanceTo(points[1]);
+                    const metres = metresBetween(points[0], points[1]);
                     status.textContent = `Kuş uçuşu mesafe: ${formatMeasurement(metres)} m · ${formatMeasurement(metres / 1000, 5)} km`;
                 }
                 return true;
@@ -111,10 +112,44 @@
     };
 
 
+    // Otomatik kadastro sorgusu yalnızca izinli sağlayıcı açıldığında (config/parcel_tools.php) çalışır.
+    const { parcelUrl, addressUrl } = root.dataset;
     const records = JSON.parse(root.dataset.records || '[]');
     const map = L.map(find('.project-explorer__map')).setView([37.074, 36.246], 12);
     const measurement = attachMeasurement(map, root, L);
-    const parcelTools = window.ZydParcelTools?.(map, root, { onStart: () => measurement?.close() });
+    const parcelTools = window.ZydParcelTools?.(map, root, {
+        onStart: () => { measurement?.close(); areaTools?.stop(); },
+        onMissing: () => { areaTools?.start(); status('Bölme için önce alanı çizin veya dosya yükleyin.'); },
+    });
+    // Alan / çevre ölçümü yalnızca Projeler haritasında yüklenir; ilan formundaki haritada yoktur.
+    let areaController = null, areaAddress = null;
+    const areaTools = window.ZydAreaTools?.(map, root, {
+        onStart: () => { measurement?.close(); parcelTools?.close(); },
+        onPanel: name => setPanel(name),
+        // Telefonda çizim çubuğu ve harita birlikte görünsün.
+        onOpen: bar => { if (window.innerWidth <= 640 && !root.classList.contains('project-explorer--expanded')) window.scrollTo(0, bar.getBoundingClientRect().top + window.scrollY - stickyOffset() + 8); },
+        status,
+        onChange: area => {
+            if (!area) { areaController?.abort(); areaAddress = null; parcelTools?.reset(); return; }
+            parcelTools?.setParcel(area.geometry, area.metadata);
+            locateArea(area.center);
+        },
+    });
+    // Ölçülen alanın adresi; merkez 5 metreden az oynadıysa yeniden sorulmaz.
+    const locateArea = center => {
+        const deliver = job => { if (job.value && job.delivered !== job.center) { job.delivered = job.center; areaTools.setAddress(job.value, job.center); } };
+        if (areaAddress && map.distance(areaAddress.at, [center[1], center[0]]) < 5) { areaAddress.center = center; deliver(areaAddress); return; }
+        areaController?.abort();
+        const { signal } = areaController = new AbortController();
+        const job = areaAddress = { at: [center[1], center[0]], center, value: null };
+        setTimeout(async () => {
+            if (signal.aborted) return;
+            try {
+                const reply = await geocode('reverse', { lat: center[1], lon: center[0], zoom: 18 }, signal);
+                if (job === areaAddress) { job.value = parseAddress(reply); deliver(job); }
+            } catch { if (job === areaAddress) areaAddress = null; /* Adres ölçüm için zorunlu değil. */ }
+        }, 900);
+    };
     const cleanupMeasurement = () => {
         measurement?.destroy();
         measurementObserver.disconnect();
@@ -130,10 +165,11 @@
     window.addEventListener('pagehide', onPageHide);
     const basemaps = {
         normal: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            maxNativeZoom: 19, maxZoom: 21, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }),
         satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            maxNativeZoom: 19, maxZoom: 21, attribution: 'Tiles &copy; Esri',
+            // Osmaniye ve çevresinde Esri görüntüsü 18. düzeyde biter; 19'da gri "Map data not yet available" karosu gelir.
+            maxNativeZoom: 18, maxZoom: 21, attribution: 'Tiles &copy; Esri',
         }),
     };
     let basemap = basemaps.normal.addTo(map);
@@ -187,8 +223,12 @@
         results.hidden = name !== 'results';
         locationDetails.hidden = name !== 'location';
         recordDetails.hidden = name !== 'record';
+        for (const [part, selector] of [['area', '[data-area-details]'], ['file', '[data-file-panel]']]) {
+            const node = find(selector); if (node) node.hidden = name !== part;
+        }
+        if (name) parcelTools?.close();
         for (const mode of ['address', 'parcel']) {
-            find(`[data-action="${mode}"]`).setAttribute('aria-expanded', String(name === mode));
+            find(`[data-action="${mode}"]`)?.setAttribute('aria-expanded', String(name === mode));
         }
         resize();
     };
@@ -226,20 +266,20 @@
         if (!selected) return;
         const fields = { ...selected, coordinates: `${selected.latitude.toFixed(6)}, ${selected.longitude.toFixed(6)}` };
         root.querySelectorAll('[data-field]').forEach(node => {
-            node.textContent = fields[node.dataset.field] ?? 'Bulunamadı';
-            if (node.textContent === '') node.textContent = 'Bulunamadı';
+            node.textContent = fields[node.dataset.field] ?? '';
             if (node.dataset.field === 'door' && !fields.door && choicesInParcel && doorChoices.length > 1) {
                 node.textContent = `${doorChoices.length} kapı kaydı var. Aşağıdan seçin.`;
             }
+            node.parentElement.hidden = !node.textContent.trim(); // Yalnızca var olan bilgi gösterilir.
         });
         const coordinates = encodeURIComponent(`${selected.latitude},${selected.longitude}`);
         find('[data-google]').href = `https://www.google.com/maps/search/?api=1&query=${coordinates}`;
         find('[data-directions]').href = `https://www.google.com/maps/dir/?api=1&destination=${coordinates}&dir_action=navigate`;
     };
     const createShareCard = async () => {
-        const rows = [...locationDetails.querySelectorAll('[data-field]')].map(node => ({
+        const rows = [...locationDetails.querySelectorAll('[data-field]')].filter(node => node.textContent.trim()).map(node => ({
             label: node.parentElement.querySelector('dt')?.textContent.trim() || node.dataset.field,
-            value: node.textContent.trim() || 'Bulunamadı',
+            value: node.textContent.trim(),
         }));
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d');
@@ -298,16 +338,19 @@
         if (!blob) throw new Error('Konum kartı görseli hazırlanamadı. Tekrar deneyin.');
         return { blob, text: rows.map(row => `${row.label}\n${row.value}`).join('\n\n') };
     };
-    const useAddress = result => {
+    const parseAddress = result => {
         const address = result?.address || {};
-        Object.assign(selected, {
+        // Nominatim Türkiye'de mahalleyi bazen city_district alanında verir.
+        const quarter = /mahalle|köy/i.test(address.city_district || '') ? address.city_district : null;
+        return {
             address: result?.display_name || null,
             city: address.province || address.state || address.city || null,
-            district: address.town || address.county || address.city_district || address.city || null,
-            neighborhood: address.neighbourhood || address.quarter || address.suburb || address.village || null,
+            district: address.town || address.county || (quarter ? null : address.city_district) || address.city || null,
+            neighborhood: quarter || address.neighbourhood || address.quarter || address.suburb || address.village || null,
             street: address.road || address.pedestrian || address.residential || address.footway || null, door: address.house_number || null,
-        });
+        };
     };
+    const useAddress = result => { Object.assign(selected, parseAddress(result)); };
     const pointInRing = (ring, lat, lon) => {
         let inside = false;
         for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -383,7 +426,7 @@
     const useParcel = result => {
         if (!result?.found || !result.parcel) return;
         const perimeter = parcelPerimeter(result.geometry, L);
-        selected.perimeter = perimeter === null ? '—' : `${formatMeasurement(perimeter)} m`;
+        selected.perimeter = perimeter === null ? null : `${formatMeasurement(perimeter)} m`;
         const parcel = result.parcel;
         for (const [field, value] of Object.entries({ city: parcel.province, district: parcel.district, neighborhood: parcel.neighborhood,
             block: parcel.block, parcel: parcel.parcel, area: parcel.area, quality: parcel.quality })) {
@@ -394,22 +437,22 @@
             try {
                 boundary?.remove();
                 boundary = L.geoJSON(result.geometry, { interactive: false, style: { color: '#db8b19', weight: 3, fillOpacity: 0.15 } });
-                if (find('[data-boundary]').checked) boundary.addTo(map);
+                if (find('[data-boundary]')?.checked) boundary.addTo(map);
             } catch { status('Parsel sınırı görüntülenemedi. Konum bilgilerini kullanabilirsiniz.'); }
         }
     };
     const selectPoint = async (lat, lon, address = null, parcel = null) => {
         if (!validPoint(lat, lon)) return;
         const request = beginRequest();
-        parcelTools?.reset();
-        selected = { latitude: lat, longitude: lon, perimeter: '—' };
+        if (parcelUrl) parcelTools?.reset(); // Otomatik sorgu kapalıyken çizilen alan korunur.
+        selected = { latitude: lat, longitude: lon };
         options.onPick?.(lat, lon);
         doorChoices = [];
         choicesInParcel = false;
         addressLabels.clearLayers();
         find('[data-door-choice-label]').hidden = true;
         find('[data-share-fallback]').hidden = true;
-        find('[data-address-source]').textContent = 'TKGM sokak ve kapı numarası sorgulanıyor…';
+        find('[data-address-source]').textContent = '';
         selectedMarker?.remove();
         boundary?.remove();
         boundary = null;
@@ -426,12 +469,23 @@
             if (request.id === generation) { useAddress(reply); renderLocation(); }
             return reply;
         });
-        const parcelRequest = parcel ? Promise.resolve(parcel) : json(`${root.dataset.parcelUrl}?${new URLSearchParams({ lat: lat.toFixed(7), lon: lon.toFixed(7) })}`, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(12000)]) });
+        if (!parcelUrl) {
+            try { await addressRequest; }
+            catch {
+                if (request.id === generation) status('Konum seçildi. Adres servisine şu anda ulaşılamıyor.');
+                return;
+            }
+            if (request.id !== generation) return;
+            find('[data-address-source]').textContent = `Adres kaynağı: OpenStreetMap.${selected.door ? '' : ' Bu noktada kayıtlı kapı numarası yok.'}`;
+            status('Seçilen konum bilgileri hazır.');
+            return;
+        }
+        const parcelRequest = parcel ? Promise.resolve(parcel) : json(`${parcelUrl}?${new URLSearchParams({ lat: lat.toFixed(7), lon: lon.toFixed(7) })}`, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(12000)]) });
         const progressiveParcel = parcelRequest.then(reply => {
             if (request.id === generation) { useParcel(reply); renderLocation(); }
             return reply;
         });
-        const officialRequest = json(`${root.dataset.addressUrl}?${new URLSearchParams({ lat: lat.toFixed(7), lon: lon.toFixed(7) })}`, {
+        const officialRequest = json(`${addressUrl}?${new URLSearchParams({ lat: lat.toFixed(7), lon: lon.toFixed(7) })}`, {
             signal: AbortSignal.any([request.signal, AbortSignal.timeout(45000)]),
         });
         const replies = await Promise.allSettled([addressRequest, progressiveParcel, officialRequest]);
@@ -521,6 +575,7 @@
     updateCount();
     status('Konum seçmek için haritaya dokunun veya arama yapın.');
     map.on('click', event => {
+        if (areaTools?.click(event.latlng)) return;
         if (parcelTools?.pick(event.latlng)) return;
         if (measurement?.pick(event.latlng)) return;
         selectPoint(event.latlng.lat, event.latlng.lng);
@@ -535,7 +590,7 @@
         basemap = basemaps[button.dataset.basemap].addTo(map);
         root.querySelectorAll('[data-basemap]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     }));
-    find('[data-boundary]').addEventListener('change', event => {
+    find('[data-boundary]')?.addEventListener('change', event => {
         if (boundary) { if (event.target.checked) boundary.addTo(map); else boundary.remove(); }
         else if (event.target.checked) status('Seçilen noktada gerçek parsel geometrisi bulunduğunda sınır gösterilir.');
     });
@@ -593,11 +648,31 @@
     parcelForm.addEventListener('submit', async event => {
         event.preventDefault();
         const request = beginRequest();
+        if (!parcelUrl) {
+            const name = level => parcelInputs[level].selectedOptions[0]?.textContent || '';
+            const province = name('province'), district = name('district'), neighborhood = name('neighborhood');
+            status('Mahalle aranıyor…');
+            try {
+                let match = null;
+                for (const q of [[neighborhood, district === 'Merkez' ? '' : district, province], [`${neighborhood} Mahallesi`, district, province]]) {
+                    const matches = await geocode('search', { q: q.filter(Boolean).join(', '), countrycodes: 'tr', limit: 5 }, request.signal);
+                    if (request.id !== generation) return;
+                    match = matches.find(item => Object.values(item.address || {}).includes(province) && (item.category === 'boundary' || item.category === 'place')) || null;
+                    if (match) break;
+                }
+                if (!match) { status('Mahalle haritada bulunamadı. Adres sekmesinden arayabilirsiniz.'); return; }
+                const [south, north, west, east] = (match.boundingbox || []).map(Number);
+                if ([south, north, west, east].every(Number.isFinite) && match.category === 'boundary') map.fitBounds([[south, west], [north, east]]);
+                else map.setView([Number(match.lat), Number(match.lon)], 15);
+                status(`${neighborhood}, ${district}, ${province} açıldı. Yer seçmek için haritaya dokunun.`);
+            } catch (error) { if (request.id === generation) status(error.message || 'Mahalle araması tamamlanamadı.'); }
+            return;
+        }
         const params = new URLSearchParams({ neighborhood_id: parcelInputs.neighborhood.value,
             block: parcelInputs.block.value, parcel: parcelInputs.parcel.value });
         status('Parsel aranıyor…');
         try {
-            const parcel = await json(`${root.dataset.parcelUrl}?${params}`, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(12000)]) });
+            const parcel = await json(`${parcelUrl}?${params}`, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(12000)]) });
             if (request.id !== generation) return;
             if (!parcel.found) { status(parcel.message || 'Parsel bulunamadı.'); return; }
             if (!parcel.geometry) { status('Parsel bilgisi bulundu ancak servis konum geometrisi vermedi. Haritada konumlandırılamadı.'); return; }
@@ -614,6 +689,7 @@
         if (!button) return;
         const action = button.dataset.action;
         if (action === 'close') { beginRequest(); setPanel(null); }
+        if (['address', 'parcel', 'location', 'selected'].includes(action)) areaTools?.stop();
         if (action === 'address') { beginRequest(); setPanel('address'); addressInputs.q.focus(); }
         if (action === 'parcel') {
             beginRequest(); setPanel('parcel');
@@ -697,6 +773,7 @@
     layersMenu?.querySelectorAll('[data-basemap]').forEach(button => button.addEventListener('click', () => { layersMenu.open = false; }));
     root.addEventListener('keydown', event => { if (event.key === 'Escape' && layersMenu?.open) { layersMenu.open = false; layersMenu.querySelector('summary')?.focus(); event.stopImmediatePropagation(); } });
     root.addEventListener('keydown', event => { if (event.key === 'Escape') {
+        if (areaTools?.isActive()) { areaTools.stop(); return; }
         beginRequest(); setPanel(null);
         if (options.onPick && root.classList.contains('project-explorer--expanded')) {
             root.classList.remove('project-explorer--expanded');
@@ -735,11 +812,14 @@
         destroyed = true;
         beginRequest(); regionsController?.abort();
         resizeObserver.disconnect();
+        areaController?.abort(); areaTools?.destroy();
         parcelTools?.destroy();
         document.removeEventListener('pointerdown', closeLayersOnOutside);
         map.remove();
         delete root.zydExplorer;
     };
+    find('[data-measure-toggle]').addEventListener('click', () => areaTools?.stop());
+    if (areaTools?.openShared()) requestAnimationFrame(() => root.scrollIntoView({ block: 'start' }));
     root.zydExplorer = { setLocation, destroy, invalidateSize: resize };
     if (options.initial) setLocation(options.initial.latitude, options.initial.longitude);
     return root.zydExplorer;

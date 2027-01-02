@@ -6,6 +6,7 @@
             <p>Bu sayfadaki harita, ada/parsel, kapı numarası, alan ve çevre ölçümleri, parsel bölme, yol cephesi, eğim, imar bilgileri, yakın yerler ve değer hesabı gibi tüm araçlar yalnızca bilgilendirme ve ön fikir amaçlıdır.</p>
             <ul>
                 <li>Gösterilen bilgiler resmî belge yerine geçmez. Tapu, kadastro, imar ve belediye işlemlerinde kullanılamaz.</li>
+                <li>Haritada çizilen veya dosyadan açılan sınırlar gerçek kadastro sınırı olarak kabul edilemez; ölçümler yaklaşıktır.</li>
                 <li>Parsel bölme sonuçları yalnızca bir taslaktır. Gerçek ifraz ve tevhit işlemleri ancak ilgili belediye ve lisanslı harita mühendisleri (LİHKAB) aracılığıyla yapılabilir.</li>
                 <li>Değer hesabı, bölgedeki ilanlara ve tahmini metrekare fiyatlarına dayanan bir yaklaşık tahmindir. Lisanslı bir gayrimenkul değerleme raporu değildir.</li>
                 <li>İmar bilgileri değişmiş ya da güncel olmayabilir. Kesin bilgi için ilgili belediyeye başvurunuz.</li>

@@ -100,3 +100,67 @@
     .project-explorer__layers > summary { justify-content: center; width: 100%; box-sizing: border-box; padding: 8px 4px; font-size: 13px; }
     .project-explorer__layers-menu { width: min(260px, calc(100vw - 40px)); }
 }
+
+/* Alan / çevre ölçümü, dosya yükleme ve sonuç kartı (Ocak 2027) */
+.project-explorer__toolbar > a { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 8px 13px; border: 1px solid #bdd0e7; border-radius: 9px; background: #fff; color: #173b78; font-size: 14px; font-weight: 700; text-decoration: none; text-align: center; box-sizing: border-box; }
+.project-explorer__toolbar > a:hover { background: #17457f; color: #fff; }
+.project-explorer__slot { display: contents; }
+.project-explorer__area-bar button:disabled { cursor: not-allowed; }
+.project-explorer .project-explorer__area-bar [data-area="finish"]:not(:disabled), .project-explorer .project-explorer__primary { border-color: #187556; background: #187556; color: #fff; }
+.project-explorer .project-explorer__area-bar [data-area="delete"] { border-color: #b42318; background: #fff; color: #b42318; }
+.project-explorer .project-explorer__primary { width: 100%; min-height: 46px; }
+.project-explorer__text { margin: 0 0 12px; font-size: 14px; line-height: 1.55; }
+.project-explorer__text:empty { display: none; }
+.project-explorer [data-file-status] { margin-top: 12px; font-weight: 700; }
+.project-explorer [data-file-system-label] { margin-top: 12px; }
+.project-explorer__tip { margin: 14px 0 10px; padding: 12px; border: 1px solid #d7e0ed; border-radius: 10px; background: #f8fafd; font-size: 13px; line-height: 1.55; }
+.project-explorer__tip ol { margin: 6px 0 0; padding-left: 20px; list-style: decimal; }
+.project-explorer__panel .project-explorer__tip a { display: inline; min-height: 0; padding: 0; border: 0; background: none; font-size: inherit; text-decoration: underline; }
+.project-explorer__badge { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: #fff4e0; color: #7a4a05; font-size: 13px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.project-explorer__badge[data-kind="file"] { background: #e6f0fd; color: #173b78; }
+.project-explorer__error { margin: 0 0 12px; color: #b42318; font-size: 14px; font-weight: 700; }
+.project-explorer__figures { display: grid; gap: 8px; margin-bottom: 10px; }
+.project-explorer__figures > div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid #d7e0ed; border-radius: 10px; }
+.project-explorer__figures span { font-size: 13px; color: #52657a; }
+.project-explorer__figures strong { color: var(--map-blue); font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.project-explorer__figures .project-explorer__figure--main strong { font-size: 27px; }
+.project-explorer__figures small, .project-explorer__figures small span { font-size: 13px; color: #172f45; }
+.project-explorer__more { border-bottom: 1px solid #edf0f5; }
+.project-explorer__more > summary { display: flex; align-items: center; min-height: 44px; color: #173b78; font-size: 14px; font-weight: 700; cursor: pointer; }
+.project-explorer__more > summary::after { content: "▾"; margin-left: auto; }
+.project-explorer__more[open] > summary::after { content: "▴"; }
+.project-explorer__more > ul, .project-explorer__more > ol { max-height: 220px; margin: 0 0 12px; padding: 0 0 0 4px; overflow-y: auto; font-size: 13px; line-height: 1.9; font-variant-numeric: tabular-nums; list-style: none; }
+.project-explorer__more > ol { padding-left: 24px; list-style: decimal; }
+.project-explorer__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; align-items: end; }
+.project-explorer__grid--actions { gap: 8px; margin: 12px 0 8px; }
+.project-explorer__grid--actions > .project-explorer__primary { grid-column: 1 / -1; }
+.project-explorer .project-explorer__grid--actions > * { min-width: 0; min-height: 44px; box-sizing: border-box; text-align: center; }
+.project-explorer--drawing .project-explorer__map { cursor: crosshair; }
+.project-explorer--drawing .project-explorer__pin { pointer-events: none !important; opacity: .55; }
+.zyd-vertex, .zyd-midpoint { display: grid; place-items: center; touch-action: none; }
+.zyd-vertex span, .zyd-midpoint span { display: grid; place-items: center; box-sizing: border-box; border-radius: 50%; font: 700 12px/1 Inter, Arial, sans-serif; box-shadow: 0 1px 5px #0007; }
+.zyd-vertex span { width: 24px; height: 24px; border: 2px solid #fff; background: #17457f; color: #fff; }
+.zyd-vertex--first span { background: #187556; outline: 3px solid #18755655; }
+.zyd-vertex--chosen span { background: #b42318; outline: 3px solid #b4231855; }
+.zyd-midpoint span { width: 20px; height: 20px; border: 2px solid #17457f; background: #fff; color: #17457f; font-size: 14px; }
+.zyd-area-label { pointer-events: none !important; }
+.zyd-area-label span { display: inline-block; width: max-content; transform: translate(-50%, -50%); padding: 2px 6px; border-radius: 5px; background: #fffffff2; color: #172f45; font: 700 12px/1.35 Inter, Arial, sans-serif; white-space: nowrap; box-shadow: 0 1px 4px #0004; }
+.zyd-area-label--total span { background: #17234d; color: #fff; font-size: 13px; }
+.zyd-vertex:focus-visible, .zyd-midpoint:focus-visible { outline: 3px solid #f59e0b; border-radius: 50%; }
+@media (max-width: 640px) {
+    .project-explorer__toolbar[aria-label="Harita araçları"] > a, .project-explorer__toolbar[aria-label="Harita araçları"] .project-explorer__slot > button { min-width: 0; padding: 6px 4px; font-size: 13px; line-height: 1.15; white-space: normal; }
+    .project-explorer__area-bar { gap: 8px; padding: 8px; }
+    .project-explorer__area-bar p { flex-basis: 100%; }
+    .project-explorer__area-bar .project-explorer__measure-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 6px; }
+    .project-explorer .project-explorer__area-bar button { min-width: 0; padding: 6px 4px; font-size: 13px; }
+}
+.project-explorer--split .zyd-area-label--total { display: none; }
+@media (min-width: 641px) {
+    .project-explorer__toolbar { gap: 6px; }
+    .project-explorer .project-explorer__toolbar > button, .project-explorer .project-explorer__slot > button, .project-explorer__toolbar > a, .project-explorer__layers > summary { padding-inline: 9px; }
+}
+@media (max-width: 640px) {
+    /* Ölçüm açıkken seçilen konum haritadaki yeşil işaretten açılır; araç çubuğu üç satırda kalır. */
+    .project-explorer__toolbar > [data-area-show]:not([hidden]) ~ [data-action="selected"] { display: none; }
+}
+.zyd-map-drawing #zyd-assistant-launch { visibility: hidden; }

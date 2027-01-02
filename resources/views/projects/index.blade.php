@@ -61,6 +61,8 @@
         <script src="{{ asset('vendor/turf/turf.min.js') }}" defer></script>
         <script src="{{ asset('vendor/pdf-output/pdf-lib.min.js') }}" defer></script>
         <script src="{{ asset('zyd-map/parcel-geometry.js') }}?v={{ filemtime(public_path('zyd-map/parcel-geometry.js')) }}" defer></script>
+        <script src="{{ asset('zyd-map/area-files.js') }}?v={{ filemtime(public_path('zyd-map/area-files.js')) }}" defer></script>
+        <script src="{{ asset('zyd-map/area-tools.js') }}?v={{ filemtime(public_path('zyd-map/area-tools.js')) }}" defer></script>
         <script src="{{ asset('zyd-map/parcel-tools.js') }}?v={{ filemtime(public_path('zyd-map/parcel-tools.js')) }}" defer></script>
         <script src="{{ asset('zyd-map/parcel-plan.js') }}?v={{ filemtime(public_path('zyd-map/parcel-plan.js')) }}" defer></script>
         <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
